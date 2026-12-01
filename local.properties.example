@@ -1,0 +1,19 @@
+# Exemplo de configuração local do Lume
+# Copie este arquivo para local.properties e preencha com suas credenciais do Supabase
+# NUNCA commite o arquivo local.properties - ele contém informações sensíveis
+
+# Configuração do Supabase (compartilhado com o app "Tá Feito" / "Não Procrastinar")
+# O Lume usa o mesmo projeto Supabase, mas com tabelas prefixadas com "lume_"
+# Project ref: icfiececcfqkvmdntfop (região sa-east-1)
+supabase.url=https://icfiececcfqkvmdntfop.supabase.co
+supabase.publishable_key=SUA_CHAVE_PUBLICA_AQUI
+
+# Como obter a chave publicável (anon key):
+# 1. Acesse https://supabase.com/dashboard/project/icfiececcfqkvmdntfop
+# 2. Vá em Settings > API
+# 3. Copie a "anon public" key (começa com "eyJ...")
+# 4. Cole acima substituindo SUA_CHAVE_PUBLICA_AQUI
+# 5. Execute a migration SQL em supabase/migrations/0001_lume_initial_schema.sql
+#    no SQL Editor do Supabase Dashboard
+#
+# IMPORTANTE: O login é compartilhado entre Lume e Tá Feito (mesma tabela auth.users)
