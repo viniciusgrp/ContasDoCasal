@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.viniciusgrp.lume.ui.components.MoneyText
 import com.viniciusgrp.lume.ui.components.StatusBadge
+import com.viniciusgrp.lume.ui.viewmodel.MonthSummary
 import java.text.NumberFormat
 import java.util.Locale
 

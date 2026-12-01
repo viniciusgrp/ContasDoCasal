@@ -1,20 +1,25 @@
 package com.viniciusgrp.lume.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
 import com.viniciusgrp.lume.ui.components.LumeBottomNavBar
 import com.viniciusgrp.lume.ui.screens.auth.LoginScreen
 import com.viniciusgrp.lume.ui.screens.family.FamilyScreen
-import com.viniciusgrp.lume.ui.screens.home.*
+import com.viniciusgrp.lume.ui.screens.home.HomeFamilyContent
+import com.viniciusgrp.lume.ui.screens.home.HomeMode
+import com.viniciusgrp.lume.ui.screens.home.HomePersonalContent
+import com.viniciusgrp.lume.ui.screens.home.ModeToggle
 import com.viniciusgrp.lume.ui.screens.settlement.SettlementScreen
 import com.viniciusgrp.lume.ui.screens.settings.CustomizationScreen
 import com.viniciusgrp.lume.ui.screens.transaction.NewTransactionScreen
@@ -39,15 +44,26 @@ fun LumeNavHost(
     }
     
     // Processar convite se houver
-    LaunchedEffect(inviteCode) {
-        if (inviteCode != null && isAuthenticated) {
-            navController.navigate(Screen.Family.route)
+    LaunchedEffect(inviteCode, isAuthenticated) {
+        if (!inviteCode.isNullOrBlank() && isAuthenticated) {
+            navController.navigate(Screen.Family.route) {
+                launchSingleTop = true
+            }
         }
     }
     
+    val familyModeEnabled by AppPreferencesStore.familyModeEnabled.collectAsState()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    
+
+    LaunchedEffect(familyModeEnabled, currentRoute) {
+        if (!familyModeEnabled && currentRoute == Screen.Settlement.route) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(Screen.Home.route) { inclusive = true }
+            }
+        }
+    }
+
     // Mostrar BottomNavBar apenas em telas principais
     val showBottomBar = currentRoute in listOf(
         Screen.Home.route,
@@ -63,6 +79,7 @@ fun LumeNavHost(
             if (showBottomBar) {
                 LumeBottomNavBar(
                     currentRoute = currentRoute ?: Screen.Home.route,
+                    familyModeEnabled = familyModeEnabled,
                     onNavigate = { route ->
                         if (route == "new_transaction") {
                             showNewTransaction = true
@@ -96,25 +113,9 @@ fun LumeNavHost(
                 
                 // Home (com alternância Pessoal/Família)
                 composable(Screen.Home.route) {
-                    val homeViewModel: HomeViewModel = hiltViewModel()
-                    val currentMode by homeViewModel.currentMode.collectAsState()
-                    val familyModeEnabled by homeViewModel.familyModeEnabled.collectAsState()
-                    
-                    HomeScreen(
-                        currentMode = currentMode,
-                        familyModeEnabled = familyModeEnabled,
-                        onModeChange = { homeViewModel.switchMode(it) },
+                    LumeHomeScreen(
                         onNavigateToSettlement = {
                             navController.navigate(Screen.Settlement.route)
-                        },
-                        onNavigateToAccounts = {
-                            // TODO: Navigate to accounts
-                        },
-                        onNavigateToPiggyBanks = {
-                            // TODO: Navigate to piggy banks
-                        },
-                        onNavigateToTransactions = {
-                            // TODO: Navigate to transactions
                         }
                     )
                 }
@@ -129,7 +130,8 @@ fun LumeNavHost(
                 // Família & Convite
                 composable(Screen.Family.route) {
                     FamilyScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        initialInviteCode = inviteCode
                     )
                 }
                 
@@ -156,54 +158,61 @@ fun LumeNavHost(
 }
 
 /**
- * Tela Home unificada que alterna entre Pessoal e Família
+ * Home unificada. O switcher Família | Pessoal só aparece
+ * com o Modo Família ligado.
  */
 @Composable
-fun HomeScreen(
-    currentMode: HomeMode,
-    familyModeEnabled: Boolean,
-    onModeChange: (HomeMode) -> Unit,
+fun LumeHomeScreen(
     onNavigateToSettlement: () -> Unit,
-    onNavigateToAccounts: () -> Unit,
-    onNavigateToPiggyBanks: () -> Unit,
-    onNavigateToTransactions: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
-    Column {
-        // Switcher Família/Pessoal (apenas se Modo Família estiver ativo)
+    val currentMode by viewModel.currentMode.collectAsState()
+    val familyModeEnabled by viewModel.familyModeEnabled.collectAsState()
+    val hideValues by viewModel.hideValues.collectAsState()
+    val visibleModules by viewModel.visibleModules.collectAsState()
+    val monthSummary by viewModel.monthSummary.collectAsState()
+    val personalSummary by viewModel.personalSummary.collectAsState()
+    val creditCards by viewModel.creditCards.collectAsState()
+    val personalPiggyBanks by viewModel.personalPiggyBanks.collectAsState()
+    val recentTransactions by viewModel.recentTransactions.collectAsState()
+    val settlementSummary by viewModel.settlementSummary.collectAsState()
+    val bankNotifications by viewModel.bankNotifications.collectAsState()
+    val houseExpenses by viewModel.houseExpenses.collectAsState()
+    val familyPiggyBanks by viewModel.familyPiggyBanks.collectAsState()
+
+    Column(modifier = Modifier.fillMaxSize()) {
         if (familyModeEnabled) {
             ModeToggle(
                 currentMode = currentMode,
-                onModeChange = onModeChange
+                onModeChange = { viewModel.switchMode(it) }
             )
         }
-        
-        // Conteúdo específico do modo
-        when (currentMode) {
+
+        when (if (familyModeEnabled) currentMode else HomeMode.PERSONAL) {
             HomeMode.FAMILY -> HomeFamilyContent(
-                monthSummary = MonthSummary(), // Mock data
-                settlementSummary = null,
-                bankNotifications = emptyList(),
-                houseExpenses = emptyList(),
-                piggyBanks = emptyList(),
-                hideValues = false,
+                monthSummary = monthSummary,
+                settlementSummary = if (visibleModules.contains("couple_settlement")) settlementSummary else null,
+                bankNotifications = if (visibleModules.contains("notification_capture")) bankNotifications else emptyList(),
+                houseExpenses = if (visibleModules.contains("reminders")) houseExpenses else emptyList(),
+                piggyBanks = if (visibleModules.contains("piggy_banks")) familyPiggyBanks else emptyList(),
+                hideValues = hideValues,
                 onNavigateToSettlement = onNavigateToSettlement,
-                onApproveNotification = {},
-                onDivideNotification = {},
-                onIgnoreNotification = {},
-                onMarkExpenseAsPaid = {},
-                onAddToPiggyBank = {}
+                onApproveNotification = viewModel::approveNotification,
+                onDivideNotification = { onNavigateToSettlement() },
+                onIgnoreNotification = viewModel::ignoreNotification,
+                onMarkExpenseAsPaid = viewModel::markExpensePaid,
+                onAddToPiggyBank = { viewModel.addToFamilyPiggy(it) }
             )
             HomeMode.PERSONAL -> HomePersonalContent(
-                summary = PersonalSummary(5000.0, 2500.0, 800.0, 1700.0),
-                creditCards = emptyList(),
-                piggyBanks = emptyList(),
-                recentTransactions = emptyList(),
-                hideValues = false,
-                visibleModules = listOf("cards", "piggy_banks"),
-                onNavigateToAccounts = onNavigateToAccounts,
-                onNavigateToPiggyBanks = onNavigateToPiggyBanks,
-                onNavigateToTransactions = onNavigateToTransactions
+                summary = personalSummary,
+                creditCards = creditCards,
+                piggyBanks = personalPiggyBanks,
+                recentTransactions = recentTransactions,
+                hideValues = hideValues,
+                visibleModules = visibleModules,
+                onNavigateToAccounts = {},
+                onAddToPiggyBank = { viewModel.addToPersonalPiggy(it) },
+                onNavigateToTransactions = {}
             )
         }
     }

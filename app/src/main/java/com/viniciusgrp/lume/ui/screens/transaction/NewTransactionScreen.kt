@@ -190,7 +190,8 @@ fun NewTransactionScreen(
                         }
                         
                         // Prévia da divisão
-                        if (splitPreview != null && amount.isNotBlank()) {
+                        val preview = splitPreview
+                        if (preview != null && amount.isNotBlank()) {
                             Spacer(modifier = Modifier.height(16.dp))
                             
                             Card(
@@ -218,11 +219,11 @@ fun NewTransactionScreen(
                                     ) {
                                         Column {
                                             Text(
-                                                text = splitPreview.member1Name,
+                                                text = preview.member1Name,
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                             MoneyText(
-                                                amount = splitPreview.member1Amount,
+                                                amount = preview.member1Amount,
                                                 hideValue = false,
                                                 style = MaterialTheme.typography.titleMedium
                                             )
@@ -230,11 +231,11 @@ fun NewTransactionScreen(
                                         
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(
-                                                text = splitPreview.member2Name,
+                                                text = preview.member2Name,
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                             MoneyText(
-                                                amount = splitPreview.member2Amount,
+                                                amount = preview.member2Amount,
                                                 hideValue = false,
                                                 style = MaterialTheme.typography.titleMedium
                                             )

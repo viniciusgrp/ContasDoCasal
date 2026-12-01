@@ -25,7 +25,7 @@ import androidx.core.view.WindowCompat
 @Composable
 fun LumeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accentColor: String = "blue",
+    accentColor: String = "esmeralda",
     dynamicColor: Boolean = false, // Material You (Android 12+)
     content: @Composable () -> Unit
 ) {
@@ -49,9 +49,9 @@ fun LumeTheme(
             secondaryContainer = palette.container,
             onSecondaryContainer = Gray900,
             
-            tertiary = TealPrimary,
+            tertiary = palette.primary,
             onTertiary = Color.White,
-            tertiaryContainer = TealDark,
+            tertiaryContainer = palette.dark,
             onTertiaryContainer = Color.White,
             
             error = ErrorDark,
@@ -85,9 +85,9 @@ fun LumeTheme(
             secondaryContainer = palette.container,
             onSecondaryContainer = Gray900,
             
-            tertiary = TealPrimary,
+            tertiary = palette.primary,
             onTertiary = Color.White,
-            tertiaryContainer = TealContainer,
+            tertiaryContainer = palette.container,
             onTertiaryContainer = Gray900,
             
             error = ErrorLight,

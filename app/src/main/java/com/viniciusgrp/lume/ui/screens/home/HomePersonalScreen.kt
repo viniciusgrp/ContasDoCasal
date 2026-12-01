@@ -30,7 +30,7 @@ fun HomePersonalContent(
     hideValues: Boolean,
     visibleModules: List<String>,
     onNavigateToAccounts: () -> Unit,
-    onNavigateToPiggyBanks: () -> Unit,
+    onAddToPiggyBank: (String) -> Unit,
     onNavigateToTransactions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -101,7 +101,7 @@ fun HomePersonalContent(
                     icon = Icons.Default.Savings,
                     color = MaterialTheme.colorScheme.primary,
                     hideValue = hideValues,
-                    onClick = onNavigateToPiggyBanks
+                    onClick = { onAddToPiggyBank(piggyBank.id) }
                 )
             }
         }
@@ -249,11 +249,11 @@ fun SummaryRow(
         }
         MoneyText(
             amount = amount,
-            hideValue = hideValues,
+            hideValue = hideValue,
             style = MaterialTheme.typography.titleMedium,
-            color = if (isNegative) 
-                MaterialTheme.colorScheme.error 
-            else 
+            color = if (isNegative)
+                MaterialTheme.colorScheme.error
+            else
                 MaterialTheme.colorScheme.onPrimaryContainer
         )
     }

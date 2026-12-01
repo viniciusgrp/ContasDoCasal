@@ -25,6 +25,7 @@ import com.viniciusgrp.lume.ui.viewmodel.FamilyViewModel
 @Composable
 fun FamilyScreen(
     onNavigateBack: () -> Unit,
+    initialInviteCode: String? = null,
     viewModel: FamilyViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -37,6 +38,12 @@ fun FamilyScreen(
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(initialInviteCode) {
+        if (!initialInviteCode.isNullOrBlank()) {
+            viewModel.setJoinCode(initialInviteCode)
+        }
+    }
     
     // Mostrar Snackbar quando houver mensagem
     LaunchedEffect(snackbarMessage) {

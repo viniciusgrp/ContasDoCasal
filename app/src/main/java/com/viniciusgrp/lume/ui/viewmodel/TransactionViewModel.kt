@@ -3,6 +3,7 @@ package com.viniciusgrp.lume.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
 import com.viniciusgrp.lume.ui.screens.transaction.SplitPreview
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,8 +43,7 @@ class TransactionViewModel @Inject constructor(
     private val _splitPreview = MutableStateFlow<SplitPreview?>(null)
     val splitPreview: StateFlow<SplitPreview?> = _splitPreview.asStateFlow()
     
-    private val _familyModeEnabled = MutableStateFlow(true)
-    val familyModeEnabled: StateFlow<Boolean> = _familyModeEnabled.asStateFlow()
+    val familyModeEnabled = AppPreferencesStore.familyModeEnabled
     
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -76,28 +76,25 @@ class TransactionViewModel @Inject constructor(
             _splitPreview.value = null
             return
         }
-        
-        viewModelScope.launch {
-            val totalAmount = _amount.value.toDoubleOrNull() ?: return@launch
-            
-            // Mock incomes for proportional calculation
-            val member1Income = BigDecimal("6000")
-            val member2Income = BigDecimal("4000")
-            
-            val split = SettlementCalculator.calculateSplit(
-                totalAmount = BigDecimal(totalAmount),
-                splitType = _splitType.value,
-                member1Income = member1Income,
-                member2Income = member2Income
-            )
-            
-            _splitPreview.value = SplitPreview(
-                member1Name = "Você",
-                member1Amount = split.member1Amount.toDouble(),
-                member2Name = "Parceiro(a)",
-                member2Amount = split.member2Amount.toDouble()
-            )
-        }
+
+        val totalAmount = _amount.value.replace(",", ".").toDoubleOrNull() ?: return
+
+        val member1Income = BigDecimal("6000")
+        val member2Income = BigDecimal("4000")
+
+        val split = SettlementCalculator.calculateSplit(
+            totalAmount = BigDecimal(totalAmount),
+            splitType = _splitType.value,
+            member1Income = member1Income,
+            member2Income = member2Income
+        )
+
+        _splitPreview.value = SplitPreview(
+            member1Name = "Você",
+            member1Amount = split.member1Amount.toDouble(),
+            member2Name = "Parceiro(a)",
+            member2Amount = split.member2Amount.toDouble()
+        )
     }
     
     fun saveTransaction() {

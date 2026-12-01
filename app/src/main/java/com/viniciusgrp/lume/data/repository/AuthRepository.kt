@@ -6,6 +6,8 @@ import io.github.jan.supabase.gotrue.providers.builtin.Email
 import io.github.jan.supabase.gotrue.user.UserInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -87,7 +89,9 @@ class AuthRepository @Inject constructor(
                 this.email = email
                 this.password = password
                 if (displayName != null) {
-                    data = mapOf("display_name" to displayName)
+                    data = buildJsonObject {
+                        put("display_name", displayName)
+                    }
                 }
             }
             

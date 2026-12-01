@@ -3,6 +3,7 @@ package com.viniciusgrp.lume.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
 import com.viniciusgrp.lume.ui.screens.settlement.MemberData
 import com.viniciusgrp.lume.ui.screens.settlement.SettlementResult
@@ -39,8 +40,7 @@ class SettlementViewModel @Inject constructor(
     private val _transactions = MutableStateFlow<List<SettlementTransaction>>(emptyList())
     val transactions: StateFlow<List<SettlementTransaction>> = _transactions.asStateFlow()
     
-    private val _hideValues = MutableStateFlow(false)
-    val hideValues: StateFlow<Boolean> = _hideValues.asStateFlow()
+    val hideValues = AppPreferencesStore.hideValues
     
     private val _showConfirmation = MutableStateFlow(false)
     val showConfirmation: StateFlow<Boolean> = _showConfirmation.asStateFlow()

@@ -1,6 +1,7 @@
 package com.viniciusgrp.lume.ui.viewmodel
 
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,6 +19,8 @@ class TransactionViewModelTest {
     
     @Before
     fun setup() {
+        AppPreferencesStore.reset()
+        AppPreferencesStore.setFamilyMode(true)
         viewModel = TransactionViewModel()
     }
     

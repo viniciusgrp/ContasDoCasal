@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontVariant
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -29,6 +28,7 @@ import java.util.Locale
 @Composable
 fun LumeBottomNavBar(
     currentRoute: String,
+    familyModeEnabled: Boolean,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -50,12 +50,14 @@ fun LumeBottomNavBar(
                 icon = { Icon(Icons.Default.Home, contentDescription = "Início") },
                 label = { Text("Início", style = MaterialTheme.typography.labelSmall) }
             )
-            NavigationBarItem(
-                selected = currentRoute == "settlement",
-                onClick = { onNavigate("settlement") },
-                icon = { Icon(Icons.Default.People, contentDescription = "Acerto") },
-                label = { Text("Acerto", style = MaterialTheme.typography.labelSmall) }
-            )
+            if (familyModeEnabled) {
+                NavigationBarItem(
+                    selected = currentRoute == "settlement",
+                    onClick = { onNavigate("settlement") },
+                    icon = { Icon(Icons.Default.People, contentDescription = "Acerto") },
+                    label = { Text("Acerto", style = MaterialTheme.typography.labelSmall) }
+                )
+            }
             NavigationBarItem(
                 selected = false, // FAB central
                 onClick = { onNavigate("new_transaction") },
@@ -77,8 +79,8 @@ fun LumeBottomNavBar(
                 label = { Text("Família", style = MaterialTheme.typography.labelSmall) }
             )
             NavigationBarItem(
-                selected = currentRoute == "settings",
-                onClick = { onNavigate("settings") },
+                selected = currentRoute == "customization",
+                onClick = { onNavigate("customization") },
                 icon = { Icon(Icons.Default.Settings, contentDescription = "Config") },
                 label = { Text("Ajustes", style = MaterialTheme.typography.labelSmall) }
             )

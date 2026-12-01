@@ -2,6 +2,9 @@
 
 ## 📊 Status Geral: **Fase 1 Expandida - 100% COMPLETO** ✅
 
+Verificação local (`testDebugUnitTest`, 1º de dezembro de 2026): **27 testes, 0 falhas**.
+`compileDebugKotlin` concluiu e as 7 telas estão ligadas em `LumeNavHost`.
+
 ### ✅ Implementado (Commits 2 e 3)
 
 #### 1. **Sistema de Design Atualizado**
