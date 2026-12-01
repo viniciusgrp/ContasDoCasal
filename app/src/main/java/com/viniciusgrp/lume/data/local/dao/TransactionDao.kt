@@ -59,4 +59,7 @@ interface TransactionDao {
     
     @Delete
     suspend fun deleteTransaction(transaction: Transaction)
+
+    @Query("SELECT * FROM transactions WHERE user_id = :userId ORDER BY transaction_date DESC")
+    suspend fun list(userId: String): List<Transaction>
 }

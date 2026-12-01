@@ -18,9 +18,14 @@ import com.viniciusgrp.lume.data.local.entity.*
         Account::class,
         Category::class,
         Transaction::class,
-        TransactionSplit::class
+        TransactionSplit::class,
+        PiggyBankEntity::class,
+        HouseBillEntity::class,
+        CapturedNotificationEntity::class,
+        NotificationRuleEntity::class,
+        MonitoredBankEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -31,4 +36,9 @@ abstract class LumeDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun transactionSplitDao(): TransactionSplitDao
+    abstract fun piggyBankDao(): PiggyBankDao
+    abstract fun houseBillDao(): HouseBillDao
+    abstract fun capturedNotificationDao(): CapturedNotificationDao
+    abstract fun notificationRuleDao(): NotificationRuleDao
+    abstract fun monitoredBankDao(): MonitoredBankDao
 }

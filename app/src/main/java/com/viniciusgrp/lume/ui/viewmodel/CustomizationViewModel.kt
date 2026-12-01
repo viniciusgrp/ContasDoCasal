@@ -17,6 +17,12 @@ class CustomizationViewModel @Inject constructor() : ViewModel() {
     val visibleModules = AppPreferencesStore.visibleModules
     val compactCorners = AppPreferencesStore.compactCorners
     val hideValues = AppPreferencesStore.hideValues
+    val ownPixKey = AppPreferencesStore.ownPixKey
+    val ownPixName = AppPreferencesStore.ownPixName
+    val ownPixCity = AppPreferencesStore.ownPixCity
+    val partnerPixKey = AppPreferencesStore.partnerPixKey
+    val partnerPixName = AppPreferencesStore.partnerPixName
+    val partnerPixCity = AppPreferencesStore.partnerPixCity
 
     fun setThemeMode(mode: String) {
         AppPreferencesStore.setThemeMode(mode)
@@ -36,5 +42,13 @@ class CustomizationViewModel @Inject constructor() : ViewModel() {
 
     fun setHideValues(enabled: Boolean) {
         AppPreferencesStore.setHideValues(enabled)
+    }
+
+    fun setOwnPix(key: String, name: String, city: String) {
+        AppPreferencesStore.setOwnPix(key, name, city)
+    }
+
+    fun setPartnerPix(key: String, name: String, city: String) {
+        AppPreferencesStore.setPartnerPix(key, name, city)
     }
 }

@@ -42,6 +42,15 @@ data class UserPreferences(
     
     @ColumnInfo(name = "hide_values")
     val hideValues: Boolean = false,
+
+    @ColumnInfo(name = "partner_pix_key")
+    val partnerPixKey: String? = null,
+
+    @ColumnInfo(name = "partner_pix_name")
+    val partnerPixName: String? = null,
+
+    @ColumnInfo(name = "partner_pix_city")
+    val partnerPixCity: String? = null,
     
     @ColumnInfo(name = "currency_code")
     val currencyCode: String = "BRL",

@@ -11,11 +11,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.domain.pix.PixBrCodeGenerator
 import com.viniciusgrp.lume.ui.components.MoneyText
 import com.viniciusgrp.lume.ui.viewmodel.SettlementViewModel
+import java.math.BigDecimal
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Tela de Acerto do Casal
@@ -25,6 +34,7 @@ import com.viniciusgrp.lume.ui.viewmodel.SettlementViewModel
 @Composable
 fun SettlementScreen(
     onNavigateBack: () -> Unit,
+    onConfigurePix: () -> Unit = {},
     viewModel: SettlementViewModel = hiltViewModel()
 ) {
     val splitMode by viewModel.splitMode.collectAsState()
@@ -34,8 +44,32 @@ fun SettlementScreen(
     val transactions by viewModel.transactions.collectAsState()
     val hideValues by viewModel.hideValues.collectAsState()
     val showConfirmation by viewModel.showConfirmation.collectAsState()
+    val ownPixKey by AppPreferencesStore.ownPixKey.collectAsState()
+    val ownPixName by AppPreferencesStore.ownPixName.collectAsState()
+    val ownPixCity by AppPreferencesStore.ownPixCity.collectAsState()
+    val partnerPixKey by AppPreferencesStore.partnerPixKey.collectAsState()
+    val partnerPixName by AppPreferencesStore.partnerPixName.collectAsState()
+    val partnerPixCity by AppPreferencesStore.partnerPixCity.collectAsState()
+    val clipboard = LocalClipboardManager.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showQr by remember { mutableStateOf(false) }
+    val pix = remember(
+        settlementResult, ownPixKey, ownPixName, ownPixCity, partnerPixKey, partnerPixName, partnerPixCity
+    ) {
+        buildPixPayload(
+            result = settlementResult,
+            ownKey = ownPixKey,
+            ownName = ownPixName,
+            ownCity = ownPixCity,
+            partnerKey = partnerPixKey,
+            partnerName = partnerPixName,
+            partnerCity = partnerPixCity
+        )
+    }
     
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Acerto do Casal") },
@@ -71,6 +105,41 @@ fun SettlementScreen(
                         result = result,
                         hideValues = hideValues
                     )
+                }
+            }
+
+            if (settlementResult?.hasSettlement == true) {
+                item {
+                    val code = pix
+                    if (code != null) {
+                        Button(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(code))
+                                scope.launch { snackbarHostState.showSnackbar("Pix copiado") }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Copiar Pix (${formatBrl(settlementResult?.amount ?: 0.0)})")
+                        }
+                    }
+                }
+                item {
+                    if (pix != null) {
+                        OutlinedButton(
+                            onClick = { showQr = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Ver QR Code")
+                        }
+                    } else {
+                        Button(
+                            onClick = onConfigurePix,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            val who = settlementResult?.receiverName ?: "o parceiro"
+                            Text("Cadastrar Pix de $who")
+                        }
+                    }
                 }
             }
             
@@ -161,6 +230,48 @@ fun SettlementScreen(
             }
         )
     }
+
+    val qrPayload = pix
+    if (showQr && qrPayload != null) {
+        AlertDialog(
+            onDismissRequest = { showQr = false },
+            title = { Text("QR Code Pix") },
+            text = { PixQrImage(payload = qrPayload) },
+            confirmButton = {
+                TextButton(onClick = { showQr = false }) { Text("Fechar") }
+            }
+        )
+    }
+}
+
+private fun buildPixPayload(
+    result: SettlementResult?,
+    ownKey: String,
+    ownName: String,
+    ownCity: String,
+    partnerKey: String,
+    partnerName: String,
+    partnerCity: String
+): String? {
+    if (result == null || !result.hasSettlement) return null
+    val forSelf = result.receiverName == "Você"
+    val key = if (forSelf) ownKey else partnerKey
+    if (key.isBlank()) return null
+    return PixBrCodeGenerator.generate(
+        PixBrCodeGenerator.Request(
+            pixKey = key,
+            merchantName = (if (forSelf) ownName else partnerName).ifBlank { result.receiverName },
+            merchantCity = (if (forSelf) ownCity else partnerCity).ifBlank { "BRASIL" },
+            amount = BigDecimal.valueOf(result.amount),
+            description = "Acerto Lume"
+        )
+    )
+}
+
+private fun formatBrl(amount: Double): String {
+    val symbols = DecimalFormatSymbols(Locale("pt", "BR"))
+    val format = DecimalFormat("#,##0.00", symbols)
+    return "R$ ${format.format(amount)}"
 }
 
 @Composable

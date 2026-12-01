@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.repository.FinanceRepository
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
 import com.viniciusgrp.lume.ui.screens.settlement.MemberData
 import com.viniciusgrp.lume.ui.screens.settlement.SettlementResult
@@ -18,19 +19,19 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettlementViewModel @Inject constructor(
-    // TODO: Inject repositories
+    private val financeRepository: FinanceRepository
 ) : ViewModel() {
     
     private val _splitMode = MutableStateFlow(SplitType.EQUAL)
     val splitMode: StateFlow<SplitType> = _splitMode.asStateFlow()
     
     private val _member1Data = MutableStateFlow(
-        MemberData("Ana", 1800.0, 1400.0, 6000.0)
+        MemberData("Ana", 0.0, 0.0, 6000.0)
     )
     val member1Data: StateFlow<MemberData> = _member1Data.asStateFlow()
     
     private val _member2Data = MutableStateFlow(
-        MemberData("Vinícius", 1000.0, 1400.0, 4000.0)
+        MemberData("Você", 0.0, 0.0, 4000.0)
     )
     val member2Data: StateFlow<MemberData> = _member2Data.asStateFlow()
     
@@ -46,18 +47,35 @@ class SettlementViewModel @Inject constructor(
     val showConfirmation: StateFlow<Boolean> = _showConfirmation.asStateFlow()
     
     init {
-        loadMockData()
-        calculateSettlement()
-    }
-    
-    private fun loadMockData() {
-        _transactions.value = listOf(
-            SettlementTransaction("1", "Supermercado", 450.0, "Alimentação", "Ana"),
-            SettlementTransaction("2", "Condomínio", 800.0, "Moradia", "Ana"),
-            SettlementTransaction("3", "Internet", 120.0, "Moradia", "Vinícius"),
-            SettlementTransaction("4", "Farmácia", 180.0, "Saúde", "Ana"),
-            SettlementTransaction("5", "Conta de luz", 250.0, "Moradia", "Vinícius")
-        )
+        viewModelScope.launch {
+            financeRepository.observeSnapshot().collect { snapshot ->
+                val rows = snapshot.expenses
+                    .filter { it.type == "expense" && it.payerName.isNotBlank() }
+                    .map {
+                        SettlementTransaction(
+                            id = it.id,
+                            description = it.description,
+                            amount = it.amount,
+                            category = it.category,
+                            paidBy = it.payerName
+                        )
+                    }
+                _transactions.value = rows
+                _member1Data.value = MemberData(
+                    name = "Ana",
+                    totalPaid = rows.filter { it.paidBy == "Ana" }.sumOf { it.amount },
+                    shouldPay = 0.0,
+                    income = 6000.0
+                )
+                _member2Data.value = MemberData(
+                    name = "Você",
+                    totalPaid = rows.filter { it.paidBy == "Você" }.sumOf { it.amount },
+                    shouldPay = 0.0,
+                    income = 4000.0
+                )
+                calculateSettlement()
+            }
+        }
     }
     
     fun switchSplitMode(mode: SplitType) {
@@ -95,9 +113,19 @@ class SettlementViewModel @Inject constructor(
                 BigDecimal.valueOf(m2Share)
             )
             
+            val payerName = when (result.payerId) {
+                "member1" -> "Ana"
+                "member2" -> "Você"
+                else -> ""
+            }
+            val receiverName = when (result.receiverId) {
+                "member1" -> "Ana"
+                "member2" -> "Você"
+                else -> ""
+            }
             _settlementResult.value = SettlementResult(
-                payerName = result.payerId ?: "",
-                receiverName = result.receiverId ?: "",
+                payerName = payerName,
+                receiverName = receiverName,
                 amount = result.amount.toDouble(),
                 hasSettlement = result.hasSettlement
             )
@@ -114,9 +142,15 @@ class SettlementViewModel @Inject constructor(
     
     fun registerSettlement() {
         viewModelScope.launch {
-            // TODO: Save settlement to database
+            val result = _settlementResult.value
+            if (result != null && result.hasSettlement) {
+                financeRepository.saveSettlement(
+                    payer = result.payerName,
+                    receiver = result.receiverName,
+                    amount = BigDecimal.valueOf(result.amount)
+                )
+            }
             _showConfirmation.value = false
-            // Reset values after settlement
         }
     }
 }

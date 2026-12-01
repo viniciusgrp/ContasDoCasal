@@ -46,8 +46,8 @@
 
         <!-- NotificationListenerService para captura de notificações bancárias (Fase 2) -->
         <service
-            android:name=".notification.BankNotificationListenerService"
-            android:exported="false"
+            android:name=".notification.LumeNotificationListenerService"
+            android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

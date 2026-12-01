@@ -2,7 +2,11 @@ package com.viniciusgrp.lume.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.repository.FinanceRepository
+import com.viniciusgrp.lume.data.repository.FinanceSnapshot
+import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
 import com.viniciusgrp.lume.ui.screens.home.BankNotification
 import com.viniciusgrp.lume.ui.screens.home.CreditCardData
 import com.viniciusgrp.lume.ui.screens.home.HomeMode
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import javax.inject.Inject
 
 data class MonthSummary(
@@ -26,12 +31,13 @@ data class MonthSummary(
 )
 
 /**
- * ViewModel da Home. Lê preferências do store compartilhado
- * para o Modo Família, módulos visíveis e ocultar valores
- * refletirem a Personalização na hora.
+ * ViewModel da Home. Os lançamentos, contas, cofrinhos, contas da casa
+ * e a fila de notificações vêm do Room e recalculam o acerto na hora.
  */
 @HiltViewModel
-class HomeViewModel @Inject constructor() : ViewModel() {
+class HomeViewModel @Inject constructor(
+    private val financeRepository: FinanceRepository
+) : ViewModel() {
 
     val familyModeEnabled = AppPreferencesStore.familyModeEnabled
     val hideValues = AppPreferencesStore.hideValues
@@ -40,77 +46,41 @@ class HomeViewModel @Inject constructor() : ViewModel() {
     private val _currentMode = MutableStateFlow(HomeMode.PERSONAL)
     val currentMode: StateFlow<HomeMode> = _currentMode.asStateFlow()
 
-    private val _monthSummary = MutableStateFlow(
-        MonthSummary(income = 5000.0, expenses = 3200.0, balance = 1800.0)
-    )
+    private val _monthSummary = MutableStateFlow(MonthSummary())
     val monthSummary: StateFlow<MonthSummary> = _monthSummary.asStateFlow()
 
     private val _personalSummary = MutableStateFlow(
-        PersonalSummary(
-            accountsBalance = 12480.32,
-            currentInvoice = 2318.90,
-            houseExpensesShare = 2500.0,
-            netBalance = 7661.42
-        )
+        PersonalSummary(0.0, 0.0, 0.0, 0.0)
     )
     val personalSummary: StateFlow<PersonalSummary> = _personalSummary.asStateFlow()
 
-    private val _creditCards = MutableStateFlow(
-        listOf(
-            CreditCardData("1", "Nubank Ultravioleta", "4921", 2318.90, 14000.0, 8),
-            CreditCardData("2", "Itaú Click", "1184", 640.00, 8000.0, 12)
-        )
-    )
+    private val _creditCards = MutableStateFlow<List<CreditCardData>>(emptyList())
     val creditCards: StateFlow<List<CreditCardData>> = _creditCards.asStateFlow()
 
-    private val _personalPiggyBanks = MutableStateFlow(
-        listOf(PersonalPiggyBank("p1", "Reserva de Emergência", 21000.0, 30000.0))
-    )
+    private val _personalPiggyBanks = MutableStateFlow<List<PersonalPiggyBank>>(emptyList())
     val personalPiggyBanks: StateFlow<List<PersonalPiggyBank>> = _personalPiggyBanks.asStateFlow()
 
-    private val _recentTransactions = MutableStateFlow(
-        listOf(
-            RecentTransaction("t1", "Supermercado Zona Sul", 148.90, "Alimentação", "Mercado", "expense", true),
-            RecentTransaction("t2", "Salário", 9000.0, "Receita", "Salário", "income", false),
-            RecentTransaction("t3", "Uber", 32.40, "Transporte", "App", "expense", true)
-        )
-    )
+    private val _recentTransactions = MutableStateFlow<List<RecentTransaction>>(emptyList())
     val recentTransactions: StateFlow<List<RecentTransaction>> = _recentTransactions.asStateFlow()
 
     private val _settlementSummary = MutableStateFlow(
-        SettlementSummary(
-            member1Name = "Ana pagou",
-            member1Paid = 2840.0,
-            member2Name = "Você pagou",
-            member2Paid = 2160.0,
-            payerName = "Você",
-            receiverName = "Ana",
-            amountToTransfer = 340.0
-        )
+        SettlementSummary("Ana pagou", 0.0, "Você pagou", 0.0, "", "", 0.0)
     )
     val settlementSummary: StateFlow<SettlementSummary> = _settlementSummary.asStateFlow()
 
-    private val _bankNotifications = MutableStateFlow(
-        listOf(
-            BankNotification("n1", "Nubank", "Supermercado Zona Sul", 148.90)
-        )
-    )
+    private val _bankNotifications = MutableStateFlow<List<BankNotification>>(emptyList())
     val bankNotifications: StateFlow<List<BankNotification>> = _bankNotifications.asStateFlow()
 
-    private val _houseExpenses = MutableStateFlow(
-        listOf(
-            HouseExpense("h1", "Aluguel", 2400.0, 5, false),
-            HouseExpense("h2", "Condomínio", 620.0, 10, true)
-        )
-    )
+    private val _houseExpenses = MutableStateFlow<List<HouseExpense>>(emptyList())
     val houseExpenses: StateFlow<List<HouseExpense>> = _houseExpenses.asStateFlow()
 
-    private val _familyPiggyBanks = MutableStateFlow(
-        listOf(PiggyBank("f1", "Viagem de fim de ano", "🏖️", 4200.0, 8000.0))
-    )
+    private val _familyPiggyBanks = MutableStateFlow<List<PiggyBank>>(emptyList())
     val familyPiggyBanks: StateFlow<List<PiggyBank>> = _familyPiggyBanks.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            financeRepository.observeSnapshot().collect { applySnapshot(it) }
+        }
         viewModelScope.launch {
             familyModeEnabled.collect { enabled ->
                 if (!enabled) {
@@ -126,28 +96,81 @@ class HomeViewModel @Inject constructor() : ViewModel() {
     }
 
     fun approveNotification(id: String) {
-        _bankNotifications.value = _bankNotifications.value.filterNot { it.id == id }
+        viewModelScope.launch { financeRepository.approveNotification(id, null) }
+    }
+
+    fun divideNotification(id: String) {
+        viewModelScope.launch { financeRepository.approveNotification(id, SplitType.EQUAL) }
     }
 
     fun ignoreNotification(id: String) {
-        _bankNotifications.value = _bankNotifications.value.filterNot { it.id == id }
+        viewModelScope.launch { financeRepository.ignoreNotification(id) }
     }
 
     fun markExpensePaid(id: String) {
-        _houseExpenses.value = _houseExpenses.value.map {
-            if (it.id == id) it.copy(isPaid = true) else it
-        }
+        viewModelScope.launch { financeRepository.markBillPaid(id) }
     }
 
     fun addToFamilyPiggy(id: String, amount: Double = 50.0) {
-        _familyPiggyBanks.value = _familyPiggyBanks.value.map {
-            if (it.id == id) it.copy(current = (it.current + amount).coerceAtMost(it.target)) else it
-        }
+        viewModelScope.launch { financeRepository.addToPiggy(id, BigDecimal.valueOf(amount)) }
     }
 
     fun addToPersonalPiggy(id: String, amount: Double = 100.0) {
-        _personalPiggyBanks.value = _personalPiggyBanks.value.map {
-            if (it.id == id) it.copy(current = (it.current + amount).coerceAtMost(it.target)) else it
+        viewModelScope.launch { financeRepository.addToPiggy(id, BigDecimal.valueOf(amount)) }
+    }
+
+    private fun applySnapshot(snapshot: FinanceSnapshot) {
+        val couple = snapshot.expenses.filter { it.type == "expense" && it.payerName.isNotBlank() }
+        val anaPaid = couple.filter { it.payerName == "Ana" }.sumOf { it.amount }
+        val vocePaid = couple.filter { it.payerName == "Você" }.sumOf { it.amount }
+        val total = anaPaid + vocePaid
+        val half = total / 2.0
+        val result = SettlementCalculator.calculateSettlement(
+            BigDecimal.valueOf(anaPaid),
+            BigDecimal.valueOf(vocePaid),
+            BigDecimal.valueOf(half),
+            BigDecimal.valueOf(half)
+        )
+        val payer = if (result.payerId == "member1") "Ana" else "Você"
+        val receiver = if (result.receiverId == "member1") "Ana" else "Você"
+        _settlementSummary.value = SettlementSummary(
+            member1Name = "Ana pagou",
+            member1Paid = anaPaid,
+            member2Name = "Você pagou",
+            member2Paid = vocePaid,
+            payerName = if (result.hasSettlement) payer else "",
+            receiverName = if (result.hasSettlement) receiver else "",
+            amountToTransfer = result.amount.toDouble()
+        )
+        val invoice = snapshot.currentInvoice
+        val houseShare = half
+        _personalSummary.value = PersonalSummary(
+            accountsBalance = snapshot.accountsBalance,
+            currentInvoice = invoice,
+            houseExpensesShare = houseShare,
+            netBalance = snapshot.accountsBalance - invoice - houseShare
+        )
+        _creditCards.value = snapshot.cards.map {
+            CreditCardData(it.id, it.name, it.lastDigits, it.currentBalance, it.limit, it.closingDay)
+        }
+        _personalPiggyBanks.value = snapshot.piggies.filter { !it.family }.map {
+            PersonalPiggyBank(it.id, it.name, it.current, it.target)
+        }
+        _familyPiggyBanks.value = snapshot.piggies.filter { it.family }.map {
+            PiggyBank(it.id, it.name, it.icon, it.current, it.target)
+        }
+        _houseExpenses.value = snapshot.bills.map {
+            HouseExpense(it.id, it.name, it.amount, it.dueDay, it.isPaid)
+        }
+        _bankNotifications.value = snapshot.notifications.map {
+            BankNotification(it.id, it.bankName, it.merchant, it.amount)
+        }
+        val movements = snapshot.expenses.filter { it.type != "transfer" }
+        val income = movements.filter { it.type == "income" }.sumOf { it.amount }
+        val expenses = movements.filter { it.type == "expense" }.sumOf { it.amount }
+        _monthSummary.value = MonthSummary(income, expenses, income - expenses)
+        _recentTransactions.value = movements.take(8).map {
+            RecentTransaction(it.id, it.description, it.amount, it.category, it.subcategory, it.type, it.automatic)
         }
     }
 }

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.repository.ExpenseDraft
+import com.viniciusgrp.lume.data.repository.FinanceRepository
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
 import com.viniciusgrp.lume.ui.screens.transaction.SplitPreview
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,7 +18,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class TransactionViewModel @Inject constructor(
-    // TODO: Inject repositories
+    private val financeRepository: FinanceRepository
 ) : ViewModel() {
     
     private val _amount = MutableStateFlow("")
@@ -100,12 +102,19 @@ class TransactionViewModel @Inject constructor(
     fun saveTransaction() {
         viewModelScope.launch {
             _isLoading.value = true
-            
-            // TODO: Save transaction to Room database
-            // If divideWithFamily is true, also create TransactionSplit records
-            
-            kotlinx.coroutines.delay(500) // Simulate network/database operation
-            
+            val parsed = _amount.value.replace(",", ".").toBigDecimalOrNull()
+            if (parsed != null) {
+                financeRepository.saveExpense(
+                    ExpenseDraft(
+                        amount = parsed,
+                        description = _description.value,
+                        accountName = _selectedAccount.value,
+                        categoryName = _selectedCategory.value,
+                        subcategoryName = _selectedSubcategory.value,
+                        splitType = if (_divideWithFamily.value) _splitType.value else null
+                    )
+                )
+            }
             _isLoading.value = false
         }
     }

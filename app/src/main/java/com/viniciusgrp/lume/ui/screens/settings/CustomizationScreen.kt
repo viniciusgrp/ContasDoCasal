@@ -29,6 +29,7 @@ import com.viniciusgrp.lume.ui.viewmodel.CustomizationViewModel
 @Composable
 fun CustomizationScreen(
     onNavigateBack: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
     viewModel: CustomizationViewModel = hiltViewModel()
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
@@ -36,6 +37,12 @@ fun CustomizationScreen(
     val visibleModules by viewModel.visibleModules.collectAsState()
     val compactCorners by viewModel.compactCorners.collectAsState()
     val hideValues by viewModel.hideValues.collectAsState()
+    val ownPixKey by viewModel.ownPixKey.collectAsState()
+    val ownPixName by viewModel.ownPixName.collectAsState()
+    val ownPixCity by viewModel.ownPixCity.collectAsState()
+    val partnerPixKey by viewModel.partnerPixKey.collectAsState()
+    val partnerPixName by viewModel.partnerPixName.collectAsState()
+    val partnerPixCity by viewModel.partnerPixCity.collectAsState()
     
     Scaffold(
         topBar = {
@@ -139,8 +146,79 @@ fun CustomizationScreen(
                 )
             }
             
+            item {
+                Text(
+                    text = "Pix",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            item {
+                PixFields(
+                    title = "Sua chave",
+                    key = ownPixKey,
+                    name = ownPixName,
+                    city = ownPixCity,
+                    onChange = viewModel::setOwnPix
+                )
+            }
+            item {
+                PixFields(
+                    title = "Chave do parceiro",
+                    key = partnerPixKey,
+                    name = partnerPixName,
+                    city = partnerPixCity,
+                    onChange = viewModel::setPartnerPix
+                )
+            }
+            item {
+                Button(
+                    onClick = onOpenNotifications,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Notifications, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Captura de notificações")
+                }
+            }
+            
             item { Spacer(modifier = Modifier.height(80.dp)) }
         }
+    }
+}
+
+@Composable
+fun PixFields(
+    title: String,
+    key: String,
+    name: String,
+    city: String,
+    onChange: (String, String, String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = title, style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(
+            value = key,
+            onValueChange = { onChange(it, name, city) },
+            label = { Text("Chave Pix") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = name,
+            onValueChange = { onChange(key, it, city) },
+            label = { Text("Nome do recebedor") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = city,
+            onValueChange = { onChange(key, name, it) },
+            label = { Text("Cidade") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
     }
 }
 

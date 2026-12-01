@@ -1,7 +1,9 @@
 package com.viniciusgrp.lume
 
 import android.app.Application
+import com.viniciusgrp.lume.data.startup.AppStartup
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
  * Application class do Lume
@@ -9,11 +11,11 @@ import dagger.hilt.android.HiltAndroidApp
  */
 @HiltAndroidApp
 class LumeApplication : Application() {
+
+    @Inject lateinit var appStartup: AppStartup
     
     override fun onCreate() {
         super.onCreate()
-        
-        // Inicializações futuras podem ser adicionadas aqui
-        // Por exemplo: configuração de logging, crash reporting, etc.
+        appStartup.start()
     }
 }

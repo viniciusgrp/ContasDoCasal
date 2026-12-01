@@ -40,4 +40,10 @@ interface CategoryDao {
     
     @Delete
     suspend fun deleteCategory(category: Category)
+
+    @Query("SELECT * FROM categories WHERE user_id = :userId OR is_system = 1")
+    suspend fun listForUser(userId: String): List<Category>
+
+    @Query("SELECT * FROM categories WHERE name = :name AND (user_id = :userId OR is_system = 1) LIMIT 1")
+    suspend fun findByName(userId: String, name: String): Category?
 }

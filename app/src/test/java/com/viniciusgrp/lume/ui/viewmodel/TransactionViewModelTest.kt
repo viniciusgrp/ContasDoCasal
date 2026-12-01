@@ -2,8 +2,14 @@ package com.viniciusgrp.lume.ui.viewmodel
 
 import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.repository.FakeFinanceRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,17 +17,26 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.math.BigDecimal
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransactionViewModelTest {
     
     private lateinit var viewModel: TransactionViewModel
+    private lateinit var repository: FakeFinanceRepository
     
     @Before
     fun setup() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         AppPreferencesStore.reset()
         AppPreferencesStore.setFamilyMode(true)
-        viewModel = TransactionViewModel()
+        repository = FakeFinanceRepository()
+        viewModel = TransactionViewModel(repository)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
     
     @Test
@@ -93,5 +108,21 @@ class TransactionViewModelTest {
         // Com renda 6000 e 4000, deve ser 60/40
         assertEquals(60.0, preview!!.member1Amount, 0.01)
         assertEquals(40.0, preview.member2Amount, 0.01)
+    }
+
+    @Test
+    fun `saveTransaction grava o gasto e a divisao no repositorio`() = runTest {
+        viewModel.setAmount("80,00")
+        viewModel.setDescription("Padaria")
+        viewModel.setDivideWithFamily(true)
+        viewModel.setSplitType(SplitType.EQUAL)
+
+        viewModel.saveTransaction()
+
+        assertEquals(1, repository.saved.size)
+        assertEquals(BigDecimal("80.00"), repository.saved.first().amount)
+        assertEquals("Padaria", repository.saved.first().description)
+        assertEquals(SplitType.EQUAL, repository.saved.first().splitType)
+        assertFalse(viewModel.isLoading.value)
     }
 }

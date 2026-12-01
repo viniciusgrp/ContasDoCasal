@@ -12,6 +12,8 @@ navigation = "2.7.7"
 coroutines = "1.7.3"
 supabase = "2.1.4"
 ktor = "2.3.8"
+kotlinxSerialization = "1.6.3"
+zxing = "3.5.3"
 
 [libraries]
 # Android
@@ -56,6 +58,8 @@ supabase-realtime-kt = { group = "io.github.jan-tennert.supabase", name = "realt
 # Ktor (required by Supabase)
 ktor-client-android = { group = "io.ktor", name = "ktor-client-android", version.ref = "ktor" }
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 # Testing
 junit = { group = "junit", name = "junit", version = "4.13.2" }
@@ -71,3 +75,4 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

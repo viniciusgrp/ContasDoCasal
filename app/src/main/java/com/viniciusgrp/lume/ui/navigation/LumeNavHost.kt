@@ -22,6 +22,7 @@ import com.viniciusgrp.lume.ui.screens.home.HomePersonalContent
 import com.viniciusgrp.lume.ui.screens.home.ModeToggle
 import com.viniciusgrp.lume.ui.screens.settlement.SettlementScreen
 import com.viniciusgrp.lume.ui.screens.settings.CustomizationScreen
+import com.viniciusgrp.lume.ui.screens.settings.NotificationCaptureScreen
 import com.viniciusgrp.lume.ui.screens.transaction.NewTransactionScreen
 import com.viniciusgrp.lume.ui.viewmodel.AuthViewModel
 import com.viniciusgrp.lume.ui.viewmodel.HomeViewModel
@@ -123,7 +124,8 @@ fun LumeNavHost(
                 // Acerto do Casal
                 composable(Screen.Settlement.route) {
                     SettlementScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        onConfigurePix = { navController.navigate(Screen.Customization.route) }
                     )
                 }
                 
@@ -138,6 +140,13 @@ fun LumeNavHost(
                 // Personalização
                 composable(Screen.Customization.route) {
                     CustomizationScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenNotifications = { navController.navigate(Screen.Notifications.route) }
+                    )
+                }
+
+                composable(Screen.Notifications.route) {
+                    NotificationCaptureScreen(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
@@ -198,7 +207,7 @@ fun LumeHomeScreen(
                 hideValues = hideValues,
                 onNavigateToSettlement = onNavigateToSettlement,
                 onApproveNotification = viewModel::approveNotification,
-                onDivideNotification = { onNavigateToSettlement() },
+                onDivideNotification = viewModel::divideNotification,
                 onIgnoreNotification = viewModel::ignoreNotification,
                 onMarkExpenseAsPaid = viewModel::markExpensePaid,
                 onAddToPiggyBank = { viewModel.addToFamilyPiggy(it) }
@@ -227,4 +236,5 @@ sealed class Screen(val route: String) {
     object Settlement : Screen("settlement")
     object Family : Screen("family")
     object Customization : Screen("customization")
+    object Notifications : Screen("notifications")
 }

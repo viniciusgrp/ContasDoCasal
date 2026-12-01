@@ -18,6 +18,15 @@ data class UserProfile(
     
     @ColumnInfo(name = "avatar_url")
     val avatarUrl: String? = null,
+
+    @ColumnInfo(name = "pix_key")
+    val pixKey: String? = null,
+
+    @ColumnInfo(name = "pix_merchant_name")
+    val pixMerchantName: String? = null,
+
+    @ColumnInfo(name = "pix_city")
+    val pixCity: String? = null,
     
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis(),

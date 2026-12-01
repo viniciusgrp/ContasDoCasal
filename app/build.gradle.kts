@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Carregar propriedades locais
@@ -123,6 +124,8 @@ dependencies {
     // Ktor
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.core)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.zxing.core)
 
     // Testing
     testImplementation(libs.junit)

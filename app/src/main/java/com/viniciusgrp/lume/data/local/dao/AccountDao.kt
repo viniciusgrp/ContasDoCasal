@@ -27,4 +27,13 @@ interface AccountDao {
     
     @Query("UPDATE accounts SET is_active = 0 WHERE id = :accountId")
     suspend fun deactivateAccount(accountId: String)
+
+    @Query("SELECT COUNT(*) FROM accounts")
+    suspend fun count(): Int
+
+    @Query("SELECT * FROM accounts WHERE user_id = :userId")
+    suspend fun list(userId: String): List<Account>
+
+    @Query("SELECT * FROM accounts WHERE user_id = :userId AND name = :name LIMIT 1")
+    suspend fun findByName(userId: String, name: String): Account?
 }
