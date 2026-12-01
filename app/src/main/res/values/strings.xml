@@ -1,0 +1,59 @@
+<resources>
+    <string name="app_name">Lume</string>
+    
+    <!-- Navegação -->
+    <string name="nav_home">Início</string>
+    <string name="nav_transactions">Lançamentos</string>
+    <string name="nav_accounts">Contas</string>
+    <string name="nav_reports">Relatórios</string>
+    <string name="nav_settings">Configurações</string>
+    
+    <!-- Autenticação -->
+    <string name="auth_login">Entrar</string>
+    <string name="auth_signup">Criar Conta</string>
+    <string name="auth_email">E-mail</string>
+    <string name="auth_password">Senha</string>
+    <string name="auth_forgot_password">Esqueci minha senha</string>
+    <string name="auth_no_account">Não tem conta?</string>
+    <string name="auth_has_account">Já tem conta?</string>
+    
+    <!-- Home -->
+    <string name="home_personal_mode">Pessoal</string>
+    <string name="home_family_mode">Família</string>
+    <string name="home_balance">Saldo</string>
+    <string name="home_month_summary">Resumo do Mês</string>
+    
+    <!-- Transações -->
+    <string name="transaction_new_expense">Nova Despesa</string>
+    <string name="transaction_new_income">Nova Receita</string>
+    <string name="transaction_amount">Valor</string>
+    <string name="transaction_description">Descrição</string>
+    <string name="transaction_category">Categoria</string>
+    <string name="transaction_account">Conta/Cartão</string>
+    <string name="transaction_date">Data</string>
+    <string name="transaction_save">Salvar</string>
+    
+    <!-- Família -->
+    <string name="family_mode_title">Modo Família</string>
+    <string name="family_create_household">Criar Grupo Familiar</string>
+    <string name="family_invite_code">Código de Convite</string>
+    <string name="family_invite_link">Link de Convite</string>
+    <string name="family_join">Entrar em um Grupo</string>
+    <string name="family_settlement">Acerto do Casal</string>
+    
+    <!-- Configurações -->
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_accent_color">Cor de Destaque</string>
+    <string name="settings_home_modules">Módulos na Home</string>
+    <string name="settings_categories">Categorias</string>
+    
+    <!-- Geral -->
+    <string name="cancel">Cancelar</string>
+    <string name="confirm">Confirmar</string>
+    <string name="delete">Excluir</string>
+    <string name="edit">Editar</string>
+    <string name="save">Salvar</string>
+    <string name="loading">Carregando…</string>
+    <string name="error_generic">Ocorreu um erro. Tente novamente.</string>
+</resources>

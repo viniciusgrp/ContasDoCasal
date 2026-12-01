@@ -1,0 +1,15 @@
+NOTA: Ícones do app devem ser gerados
+
+Para gerar os ícones do Lume (ic_launcher.png e ic_launcher_round.png):
+1. Use Android Studio > Image Asset Studio
+2. Ou use uma ferramenta online como https://appicon.co/
+3. Tema: Ícone com lâmpada (💡) no fundo azul #6366F1
+
+Resoluções necessárias:
+- mipmap-mdpi: 48x48
+- mipmap-hdpi: 72x72
+- mipmap-xhdpi: 96x96
+- mipmap-xxhdpi: 144x144
+- mipmap-xxxhdpi: 192x192
+
+O app compilará sem os ícones, mas mostrará ícone padrão do Android.
