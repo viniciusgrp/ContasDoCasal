@@ -2,37 +2,32 @@ package com.viniciusgrp.lume.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paletas de cores de destaque elegantes
+// Paletas de cores de destaque do protótipo Lume
 
-// Blue (Padrão)
-val BluePrimary = Color(0xFF6366F1)
-val BlueContainer = Color(0xFFE0E7FF)
-val BlueDark = Color(0xFF4F46E5)
+// Esmeralda (Verde - Padrão)
+val EsmeraldaPrimary = Color(0xFF0F9D7A)
+val EsmeraldaContainer = Color(0xFFD1FAE5)
+val EsmeraldaDark = Color(0xFF059669)
 
-// Purple
-val PurplePrimary = Color(0xFF9333EA)
-val PurpleContainer = Color(0xFFF3E8FF)
-val PurpleDark = Color(0xFF7E22CE)
+// Índigo (Azul/Roxo)
+val IndigoPrimary = Color(0xFF4F46E5)
+val IndigoContainer = Color(0xFFE0E7FF)
+val IndigoDark = Color(0xFF4338CA)
 
-// Green
-val GreenPrimary = Color(0xFF10B981)
-val GreenContainer = Color(0xFFD1FAE5)
-val GreenDark = Color(0xFF059669)
+// Terracota (Laranja)
+val TerracotaPrimary = Color(0xFFD96B43)
+val TerracotaContainer = Color(0xFFFED7AA)
+val TerracotaDark = Color(0xFFC2410C)
 
-// Orange
-val OrangePrimary = Color(0xFFF59E0B)
-val OrangeContainer = Color(0xFFFEF3C7)
-val OrangeDark = Color(0xFFD97706)
+// Ametista (Roxo)
+val AmetistaPrimary = Color(0xFF7C3AED)
+val AmetistaContainer = Color(0xFFF3E8FF)
+val AmetistaDark = Color(0xFF6D28D9)
 
-// Pink
-val PinkPrimary = Color(0xFFEC4899)
-val PinkContainer = Color(0xFFFCE7F3)
-val PinkDark = Color(0xFFDB2777)
-
-// Teal
-val TealPrimary = Color(0xFF06B6D4)
-val TealContainer = Color(0xFFCFFAFE)
-val TealDark = Color(0xFF0891B2)
+// Grafite (Cinza/Escuro)
+val GrafitePrimary = Color(0xFF334155)
+val GrafiteContainer = Color(0xFFE2E8F0)
+val GrafiteDark = Color(0xFF1E293B)
 
 // Cores neutras
 val Gray50 = Color(0xFFF9FAFB)
@@ -65,11 +60,11 @@ data class AccentColorPalette(
 
 fun getAccentColorPalette(accentColor: String): AccentColorPalette {
     return when (accentColor.lowercase()) {
-        "purple" -> AccentColorPalette(PurplePrimary, PurpleContainer, PurpleDark)
-        "green" -> AccentColorPalette(GreenPrimary, GreenContainer, GreenDark)
-        "orange" -> AccentColorPalette(OrangePrimary, OrangeContainer, OrangeDark)
-        "pink" -> AccentColorPalette(PinkPrimary, PinkContainer, PinkDark)
-        "teal" -> AccentColorPalette(TealPrimary, TealContainer, TealDark)
-        else -> AccentColorPalette(BluePrimary, BlueContainer, BlueDark) // blue é o padrão
+        "esmeralda" -> AccentColorPalette(EsmeraldaPrimary, EsmeraldaContainer, EsmeraldaDark)
+        "indigo" -> AccentColorPalette(IndigoPrimary, IndigoContainer, IndigoDark)
+        "terracota" -> AccentColorPalette(TerracotaPrimary, TerracotaContainer, TerracotaDark)
+        "ametista" -> AccentColorPalette(AmetistaPrimary, AmetistaContainer, AmetistaDark)
+        "grafite" -> AccentColorPalette(GrafitePrimary, GrafiteContainer, GrafiteDark)
+        else -> AccentColorPalette(EsmeraldaPrimary, EsmeraldaContainer, EsmeraldaDark) // esmeralda é o padrão
     }
 }

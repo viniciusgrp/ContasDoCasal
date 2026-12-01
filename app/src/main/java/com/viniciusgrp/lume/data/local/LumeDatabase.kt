@@ -20,7 +20,7 @@ import com.viniciusgrp.lume.data.local.entity.*
         Transaction::class,
         TransactionSplit::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

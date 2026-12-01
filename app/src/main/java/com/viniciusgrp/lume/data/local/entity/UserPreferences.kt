@@ -29,13 +29,19 @@ data class UserPreferences(
     val themeMode: String = "system", // system, light, dark
     
     @ColumnInfo(name = "accent_color")
-    val accentColor: String = "blue", // blue, purple, green, orange, pink, teal
+    val accentColor: String = "esmeralda", // esmeralda, indigo, terracota, ametista, grafite
     
     @ColumnInfo(name = "family_mode_enabled")
     val familyModeEnabled: Boolean = false,
     
     @ColumnInfo(name = "visible_home_modules")
-    val visibleHomeModules: String = "summary,couple_settlement,cards,piggy_banks,reminders",
+    val visibleHomeModules: String = "couple_settlement,cards,piggy_banks,reminders,notification_capture",
+    
+    @ColumnInfo(name = "compact_corners")
+    val compactCorners: Boolean = false,
+    
+    @ColumnInfo(name = "hide_values")
+    val hideValues: Boolean = false,
     
     @ColumnInfo(name = "currency_code")
     val currencyCode: String = "BRL",

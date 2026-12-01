@@ -73,25 +73,59 @@ fun LoginScreen(
             verticalArrangement = Arrangement.Center
         ) {
             // Logo ou ícone do app
-            Text(
-                text = "💡",
-                style = MaterialTheme.typography.displayLarge,
-                modifier = Modifier.padding(bottom = 32.dp)
-            )
+            Surface(
+                modifier = Modifier.size(80.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "💡",
+                        style = MaterialTheme.typography.displayMedium
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(24.dp))
             
             Text(
-                text = if (isLoginMode) "Bem-vindo de volta" else "Criar conta",
-                style = MaterialTheme.typography.headlineSmall,
+                text = "Lume",
+                style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             
             Text(
-                text = "Controle financeiro moderno e elegante",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Suas contas, com leveza.",
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 32.dp)
+                modifier = Modifier.padding(bottom = 8.dp)
             )
+            
+            // Badge "Mesma conta do Tá Feito"
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "✓",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = "Mesma conta do Tá Feito",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(32.dp))
             
             // Aviso se Supabase não estiver configurado
             if (!isSupabaseConfigured) {
