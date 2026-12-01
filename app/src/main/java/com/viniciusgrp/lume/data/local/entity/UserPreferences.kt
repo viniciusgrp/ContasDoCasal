@@ -35,13 +35,16 @@ data class UserPreferences(
     val familyModeEnabled: Boolean = false,
     
     @ColumnInfo(name = "visible_home_modules")
-    val visibleHomeModules: String = "couple_settlement,cards,piggy_banks,reminders,notification_capture",
+    val visibleHomeModules: String = "couple_settlement,cards,piggy_banks,reminders,notification_capture,installment_projection,subscription_radar,monthly_summary",
     
     @ColumnInfo(name = "compact_corners")
     val compactCorners: Boolean = false,
     
     @ColumnInfo(name = "hide_values")
     val hideValues: Boolean = false,
+
+    @ColumnInfo(name = "biometric_lock", defaultValue = "0")
+    val biometricLock: Boolean = false,
 
     @ColumnInfo(name = "partner_pix_key")
     val partnerPixKey: String? = null,

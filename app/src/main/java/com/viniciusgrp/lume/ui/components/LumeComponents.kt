@@ -88,6 +88,21 @@ fun LumeBottomNavBar(
     }
 }
 
+@Composable
+fun DiscreetModeButton(
+    hidden: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IconButton(onClick = onToggle, modifier = modifier) {
+        Icon(
+            imageVector = if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+            contentDescription = if (hidden) "Mostrar valores" else "Ocultar valores",
+            tint = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
 /**
  * Formatador de moeda com suporte a ocultar valores
  */

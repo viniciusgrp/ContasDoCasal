@@ -130,10 +130,11 @@ fun HomeScreen(
 @Composable
 fun ModeToggle(
     currentMode: HomeMode,
-    onModeChange: (HomeMode) -> Unit
+    onModeChange: (HomeMode) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         tonalElevation = 2.dp
     ) {

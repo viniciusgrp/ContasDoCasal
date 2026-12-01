@@ -4,6 +4,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private val defaultHomeModules = listOf(
+    "couple_settlement",
+    "cards",
+    "piggy_banks",
+    "reminders",
+    "notification_capture",
+    "installment_projection",
+    "subscription_radar",
+    "monthly_summary"
+)
+
 /**
  * Preferências em memória compartilhadas por todas as telas.
  * O AppStartup grava cada alteração no Room e, com sessão, no Supabase.
@@ -18,15 +29,7 @@ object AppPreferencesStore {
     private val _familyModeEnabled = MutableStateFlow(false)
     val familyModeEnabled: StateFlow<Boolean> = _familyModeEnabled.asStateFlow()
 
-    private val _visibleModules = MutableStateFlow(
-        listOf(
-            "couple_settlement",
-            "cards",
-            "piggy_banks",
-            "reminders",
-            "notification_capture"
-        )
-    )
+    private val _visibleModules = MutableStateFlow(defaultHomeModules)
     val visibleModules: StateFlow<List<String>> = _visibleModules.asStateFlow()
 
     private val _compactCorners = MutableStateFlow(false)
@@ -34,6 +37,9 @@ object AppPreferencesStore {
 
     private val _hideValues = MutableStateFlow(false)
     val hideValues: StateFlow<Boolean> = _hideValues.asStateFlow()
+
+    private val _biometricLock = MutableStateFlow(false)
+    val biometricLock: StateFlow<Boolean> = _biometricLock.asStateFlow()
 
     private val _pendingInviteCode = MutableStateFlow<String?>(null)
     val pendingInviteCode: StateFlow<String?> = _pendingInviteCode.asStateFlow()
@@ -98,6 +104,15 @@ object AppPreferencesStore {
         notifyChanged()
     }
 
+    fun toggleHideValues() {
+        setHideValues(!_hideValues.value)
+    }
+
+    fun setBiometricLock(enabled: Boolean) {
+        _biometricLock.value = enabled
+        notifyChanged()
+    }
+
     fun setPendingInvite(code: String?) {
         _pendingInviteCode.value = code?.takeIf { it.isNotBlank() }
     }
@@ -128,15 +143,17 @@ object AppPreferencesStore {
         ownPixCity: String,
         partnerPixKey: String,
         partnerPixName: String,
-        partnerPixCity: String
+        partnerPixCity: String,
+        biometricLock: Boolean = false
     ) {
         silent = true
         _themeMode.value = themeMode
         _accentColor.value = accentColor
         _familyModeEnabled.value = familyModeEnabled
-        _visibleModules.value = visibleModules
+        _visibleModules.value = mergeNewHomeModules(visibleModules)
         _compactCorners.value = compactCorners
         _hideValues.value = hideValues
+        _biometricLock.value = biometricLock
         _ownPixKey.value = ownPixKey
         _ownPixName.value = ownPixName
         _ownPixCity.value = ownPixCity
@@ -151,15 +168,10 @@ object AppPreferencesStore {
         _themeMode.value = "system"
         _accentColor.value = "esmeralda"
         _familyModeEnabled.value = false
-        _visibleModules.value = listOf(
-            "couple_settlement",
-            "cards",
-            "piggy_banks",
-            "reminders",
-            "notification_capture"
-        )
+        _visibleModules.value = defaultHomeModules
         _compactCorners.value = false
         _hideValues.value = false
+        _biometricLock.value = false
         _pendingInviteCode.value = null
         _ownPixKey.value = ""
         _ownPixName.value = ""
@@ -168,6 +180,22 @@ object AppPreferencesStore {
         _partnerPixName.value = ""
         _partnerPixCity.value = ""
         silent = false
+    }
+
+    fun mergeNewHomeModules(modules: List<String>): List<String> {
+        val legacy = listOf(
+            "couple_settlement",
+            "cards",
+            "piggy_banks",
+            "reminders",
+            "notification_capture"
+        )
+        if (modules != legacy) return modules
+        return modules + listOf(
+            "installment_projection",
+            "subscription_radar",
+            "monthly_summary"
+        )
     }
 
     private fun notifyChanged() {

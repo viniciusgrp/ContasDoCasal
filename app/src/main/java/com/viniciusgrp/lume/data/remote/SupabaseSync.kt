@@ -1,6 +1,7 @@
 package com.viniciusgrp.lume.data.remote
 
 import com.viniciusgrp.lume.data.local.entity.NotificationRuleEntity
+import com.viniciusgrp.lume.data.local.entity.SubscriptionEntity
 import com.viniciusgrp.lume.data.local.entity.Transaction
 import com.viniciusgrp.lume.data.local.entity.UserProfile
 import com.viniciusgrp.lume.data.repository.AuthRepository
@@ -38,7 +39,33 @@ class SupabaseSync @Inject constructor(
                         .atZone(java.time.ZoneId.of("America/Sao_Paulo"))
                         .toLocalDate()
                         .toString(),
-                    status = transaction.status.name.lowercase()
+                    status = transaction.status.name.lowercase(),
+                    installment_number = transaction.installmentNumber,
+                    installment_total = transaction.installmentTotal,
+                    installments_count = transaction.installmentsCount,
+                    installment_group_id = transaction.installmentGroupId
+                )
+            )
+        }
+    }
+
+    suspend fun pushSubscription(subscription: SubscriptionEntity) {
+        if (!canSync(subscription.userId)) return
+        runCatching {
+            postgrest.from("lume_subscriptions").upsert(
+                RemoteSubscription(
+                    id = subscription.id,
+                    user_id = subscription.userId,
+                    household_id = subscription.householdId,
+                    scope = subscription.scope.lowercase(),
+                    name = subscription.name,
+                    merchant = subscription.merchant,
+                    billing_day = subscription.billingDay,
+                    current_amount = subscription.currentAmount.toDouble(),
+                    previous_amount = subscription.previousAmount?.toDouble(),
+                    category_name = subscription.categoryName,
+                    subcategory_name = subscription.subcategoryName,
+                    status = subscription.status.lowercase()
                 )
             )
         }
@@ -87,6 +114,15 @@ class SupabaseSync @Inject constructor(
         }.getOrDefault(emptyList())
     }
 
+    suspend fun pullSubscriptions(userId: String): List<RemoteSubscription> {
+        if (!canSync(userId)) return emptyList()
+        return runCatching {
+            postgrest.from("lume_subscriptions").select {
+                filter { eq("user_id", userId) }
+            }.decodeList<RemoteSubscription>()
+        }.getOrDefault(emptyList())
+    }
+
     private fun canSync(userId: String): Boolean {
         if (!authRepository.isSupabaseConfigured()) return false
         if (!LocalUser.isRemoteUuid(userId)) return false
@@ -105,7 +141,27 @@ data class RemoteTransaction(
     val description: String? = null,
     val notes: String? = null,
     val transaction_date: String,
-    val status: String
+    val status: String,
+    val installment_number: Int? = null,
+    val installment_total: Int? = null,
+    val installments_count: Int = 1,
+    val installment_group_id: String? = null
+)
+
+@Serializable
+data class RemoteSubscription(
+    val id: String,
+    val user_id: String,
+    val household_id: String? = null,
+    val scope: String,
+    val name: String,
+    val merchant: String,
+    val billing_day: Int,
+    val current_amount: Double,
+    val previous_amount: Double? = null,
+    val category_name: String = "",
+    val subcategory_name: String = "",
+    val status: String = "active"
 )
 
 @Serializable

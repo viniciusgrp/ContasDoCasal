@@ -77,6 +77,18 @@ class HomeViewModel @Inject constructor(
     private val _familyPiggyBanks = MutableStateFlow<List<PiggyBank>>(emptyList())
     val familyPiggyBanks: StateFlow<List<PiggyBank>> = _familyPiggyBanks.asStateFlow()
 
+    private val _subscriptionMonthly = MutableStateFlow(0.0)
+    val subscriptionMonthly: StateFlow<Double> = _subscriptionMonthly.asStateFlow()
+
+    private val _subscriptionAnnual = MutableStateFlow(0.0)
+    val subscriptionAnnual: StateFlow<Double> = _subscriptionAnnual.asStateFlow()
+
+    private val _subscriptionAlerts = MutableStateFlow(0)
+    val subscriptionAlerts: StateFlow<Int> = _subscriptionAlerts.asStateFlow()
+
+    private val _subscriptionUpcoming = MutableStateFlow(0)
+    val subscriptionUpcoming: StateFlow<Int> = _subscriptionUpcoming.asStateFlow()
+
     init {
         viewModelScope.launch {
             financeRepository.observeSnapshot().collect { applySnapshot(it) }
@@ -163,8 +175,12 @@ class HomeViewModel @Inject constructor(
             HouseExpense(it.id, it.name, it.amount, it.dueDay, it.isPaid)
         }
         _bankNotifications.value = snapshot.notifications.map {
-            BankNotification(it.id, it.bankName, it.merchant, it.amount)
+            BankNotification(it.id, it.bankName, it.merchant, it.amount, it.installmentLabel)
         }
+        _subscriptionMonthly.value = snapshot.subscriptionMonthly
+        _subscriptionAnnual.value = snapshot.subscriptionAnnual
+        _subscriptionAlerts.value = snapshot.subscriptionAlerts
+        _subscriptionUpcoming.value = snapshot.subscriptionUpcoming
         val movements = snapshot.expenses.filter { it.type != "transfer" }
         val income = movements.filter { it.type == "income" }.sumOf { it.amount }
         val expenses = movements.filter { it.type == "expense" }.sumOf { it.amount }

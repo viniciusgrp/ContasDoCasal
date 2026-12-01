@@ -49,7 +49,8 @@ class AppStartup @Inject constructor(
             ownPixCity = profile?.pixCity.orEmpty(),
             partnerPixKey = prefs?.partnerPixKey.orEmpty(),
             partnerPixName = prefs?.partnerPixName.orEmpty(),
-            partnerPixCity = prefs?.partnerPixCity.orEmpty()
+            partnerPixCity = prefs?.partnerPixCity.orEmpty(),
+            biometricLock = prefs?.biometricLock ?: false
         )
     }
 
@@ -77,6 +78,7 @@ class AppStartup @Inject constructor(
                 partnerPixKey = AppPreferencesStore.partnerPixKey.value.ifBlank { null },
                 partnerPixName = AppPreferencesStore.partnerPixName.value.ifBlank { null },
                 partnerPixCity = AppPreferencesStore.partnerPixCity.value.ifBlank { null },
+                biometricLock = AppPreferencesStore.biometricLock.value,
                 updatedAt = System.currentTimeMillis()
             )
         )

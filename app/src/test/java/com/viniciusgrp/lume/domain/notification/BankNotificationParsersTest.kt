@@ -100,6 +100,35 @@ class BankNotificationParsersTest {
         assertNull(BankNotificationParsers.parse("com.whatsapp", "Compra de R$ 10,00 em Loja"))
     }
 
+    @Test
+    fun `reconhece parcelamento em Nx e parcela N de M`() {
+        val total = BankNotificationParsers.parse(
+            "com.nu.production",
+            "Compra de R$ 300,00 aprovada em Magazine Luiza em 3x"
+        )
+        assertEquals("Magazine Luiza", total?.merchant)
+        assertEquals(BigDecimal("300.00"), total?.amount)
+        assertEquals(1, total?.installment?.number)
+        assertEquals(3, total?.installment?.total)
+        assertEquals(false, total?.installment?.perInstallment)
+
+        val parcel = BankNotificationParsers.parse(
+            "com.itau",
+            "Compra de R$ 49,90 aprovada em Spotify parcela 1/6"
+        )
+        assertEquals("Spotify", parcel?.merchant)
+        assertEquals(1, parcel?.installment?.number)
+        assertEquals(6, parcel?.installment?.total)
+        assertEquals(true, parcel?.installment?.perInstallment)
+
+        val words = BankNotificationParsers.parse(
+            "com.c6bank.app",
+            "Compra de R$ 120,00 aprovada em Renner em 10 vezes"
+        )
+        assertEquals("Renner", words?.merchant)
+        assertEquals(10, words?.installment?.total)
+    }
+
     private fun assertSpend(
         packageName: String,
         text: String,

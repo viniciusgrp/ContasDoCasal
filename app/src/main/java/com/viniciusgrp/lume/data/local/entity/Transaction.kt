@@ -74,6 +74,12 @@ data class Transaction(
     
     @ColumnInfo(name = "installment_total")
     val installmentTotal: Int? = null,
+
+    @ColumnInfo(name = "installments_count", defaultValue = "1")
+    val installmentsCount: Int = 1,
+
+    @ColumnInfo(name = "installment_group_id")
+    val installmentGroupId: String? = null,
     
     @ColumnInfo(name = "parent_transaction_id")
     val parentTransactionId: String? = null,

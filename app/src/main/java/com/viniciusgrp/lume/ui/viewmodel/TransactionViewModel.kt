@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.repository.AccountChoice
 import com.viniciusgrp.lume.data.repository.ExpenseDraft
 import com.viniciusgrp.lume.data.repository.FinanceRepository
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
+import com.viniciusgrp.lume.domain.installment.InstallmentPlanner
 import com.viniciusgrp.lume.ui.screens.transaction.SplitPreview
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,18 @@ class TransactionViewModel @Inject constructor(
     
     private val _selectedAccount = MutableStateFlow<String?>("Conta Principal")
     val selectedAccount: StateFlow<String?> = _selectedAccount.asStateFlow()
+
+    private val _accounts = MutableStateFlow<List<AccountChoice>>(emptyList())
+    val accounts: StateFlow<List<AccountChoice>> = _accounts.asStateFlow()
+
+    private val _creditCard = MutableStateFlow(false)
+    val creditCardPayment: StateFlow<Boolean> = _creditCard.asStateFlow()
+
+    private val _installmentCount = MutableStateFlow(1)
+    val installmentCount: StateFlow<Int> = _installmentCount.asStateFlow()
+
+    private val _installmentAmount = MutableStateFlow<BigDecimal?>(null)
+    val installmentAmount: StateFlow<BigDecimal?> = _installmentAmount.asStateFlow()
     
     private val _divideWithFamily = MutableStateFlow(false)
     val divideWithFamily: StateFlow<Boolean> = _divideWithFamily.asStateFlow()
@@ -46,13 +60,49 @@ class TransactionViewModel @Inject constructor(
     val splitPreview: StateFlow<SplitPreview?> = _splitPreview.asStateFlow()
     
     val familyModeEnabled = AppPreferencesStore.familyModeEnabled
+    val hideValues = AppPreferencesStore.hideValues
     
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            financeRepository.observeSnapshot().collect { snapshot ->
+                _accounts.value = snapshot.accounts
+                val selected = _selectedAccount.value
+                val match = snapshot.accounts.firstOrNull { it.name == selected }
+                if (match != null) {
+                    _creditCard.value = match.credit
+                } else if (snapshot.accounts.isNotEmpty() && selected == "Conta Principal") {
+                    val first = snapshot.accounts.first()
+                    _selectedAccount.value = first.name
+                    _creditCard.value = first.credit
+                }
+                refreshInstallment()
+            }
+        }
+    }
     
     fun setAmount(value: String) {
         _amount.value = value
         calculateSplitPreview()
+        refreshInstallment()
+    }
+
+    fun selectAccount(choice: AccountChoice) {
+        _selectedAccount.value = choice.name
+        setCreditCardPayment(choice.credit)
+    }
+
+    fun setCreditCardPayment(enabled: Boolean) {
+        _creditCard.value = enabled
+        if (!enabled) _installmentCount.value = 1
+        refreshInstallment()
+    }
+
+    fun setInstallmentCount(count: Int) {
+        _installmentCount.value = count.coerceIn(1, InstallmentPlanner.MAX_COUNT)
+        refreshInstallment()
     }
     
     fun setDescription(value: String) {
@@ -98,6 +148,18 @@ class TransactionViewModel @Inject constructor(
             member2Amount = split.member2Amount.toDouble()
         )
     }
+
+    private fun refreshInstallment() {
+        if (!_creditCard.value || _installmentCount.value <= 1) {
+            _installmentAmount.value = null
+            return
+        }
+        val parsed = _amount.value.replace(",", ".").toBigDecimalOrNull() ?: run {
+            _installmentAmount.value = null
+            return
+        }
+        _installmentAmount.value = InstallmentPlanner.split(parsed, _installmentCount.value).firstOrNull()
+    }
     
     fun saveTransaction() {
         viewModelScope.launch {
@@ -111,7 +173,8 @@ class TransactionViewModel @Inject constructor(
                         accountName = _selectedAccount.value,
                         categoryName = _selectedCategory.value,
                         subcategoryName = _selectedSubcategory.value,
-                        splitType = if (_divideWithFamily.value) _splitType.value else null
+                        splitType = if (_divideWithFamily.value) _splitType.value else null,
+                        installmentsCount = if (_creditCard.value) _installmentCount.value else 1
                     )
                 )
             }

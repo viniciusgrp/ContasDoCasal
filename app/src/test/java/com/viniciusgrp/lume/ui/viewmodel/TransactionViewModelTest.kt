@@ -125,4 +125,16 @@ class TransactionViewModelTest {
         assertEquals(SplitType.EQUAL, repository.saved.first().splitType)
         assertFalse(viewModel.isLoading.value)
     }
+
+    @Test
+    fun `cartao parcelado mostra a primeira parcela e grava a quantidade`() = runTest {
+        viewModel.setCreditCardPayment(true)
+        viewModel.setAmount("100")
+        viewModel.setInstallmentCount(3)
+
+        assertEquals(BigDecimal("33.34"), viewModel.installmentAmount.value)
+        viewModel.saveTransaction()
+
+        assertEquals(3, repository.saved.single().installmentsCount)
+    }
 }

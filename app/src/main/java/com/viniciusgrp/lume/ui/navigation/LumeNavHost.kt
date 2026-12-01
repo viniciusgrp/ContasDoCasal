@@ -14,15 +14,27 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
 import com.viniciusgrp.lume.ui.components.LumeBottomNavBar
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.viniciusgrp.lume.ui.components.DiscreetModeButton
 import com.viniciusgrp.lume.ui.screens.auth.LoginScreen
 import com.viniciusgrp.lume.ui.screens.family.FamilyScreen
 import com.viniciusgrp.lume.ui.screens.home.HomeFamilyContent
 import com.viniciusgrp.lume.ui.screens.home.HomeMode
 import com.viniciusgrp.lume.ui.screens.home.HomePersonalContent
 import com.viniciusgrp.lume.ui.screens.home.ModeToggle
+import com.viniciusgrp.lume.ui.screens.installments.InstallmentProjectionScreen
 import com.viniciusgrp.lume.ui.screens.settlement.SettlementScreen
 import com.viniciusgrp.lume.ui.screens.settings.CustomizationScreen
 import com.viniciusgrp.lume.ui.screens.settings.NotificationCaptureScreen
+import com.viniciusgrp.lume.ui.screens.subscriptions.SubscriptionRadarScreen
+import com.viniciusgrp.lume.ui.screens.summary.MonthlySummaryScreen
 import com.viniciusgrp.lume.ui.screens.transaction.NewTransactionScreen
 import com.viniciusgrp.lume.ui.viewmodel.AuthViewModel
 import com.viniciusgrp.lume.ui.viewmodel.HomeViewModel
@@ -117,6 +129,15 @@ fun LumeNavHost(
                     LumeHomeScreen(
                         onNavigateToSettlement = {
                             navController.navigate(Screen.Settlement.route)
+                        },
+                        onOpenCard = { cardId ->
+                            navController.navigate(Screen.Installments.destination(cardId))
+                        },
+                        onOpenSubscriptions = {
+                            navController.navigate(Screen.Subscriptions.route)
+                        },
+                        onOpenMonthlySummary = {
+                            navController.navigate(Screen.MonthlySummary.route)
                         }
                     )
                 }
@@ -150,6 +171,30 @@ fun LumeNavHost(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+
+                composable(
+                    route = Screen.Installments.route,
+                    arguments = listOf(
+                        navArgument("cardId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    )
+                ) { entry ->
+                    InstallmentProjectionScreen(
+                        initialCardId = entry.arguments?.getString("cardId"),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(Screen.Subscriptions.route) {
+                    SubscriptionRadarScreen(onNavigateBack = { navController.popBackStack() })
+                }
+
+                composable(Screen.MonthlySummary.route) {
+                    MonthlySummaryScreen(onNavigateBack = { navController.popBackStack() })
+                }
             }
         }
         
@@ -173,6 +218,9 @@ fun LumeNavHost(
 @Composable
 fun LumeHomeScreen(
     onNavigateToSettlement: () -> Unit,
+    onOpenCard: (String?) -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onOpenMonthlySummary: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val currentMode by viewModel.currentMode.collectAsState()
@@ -188,12 +236,34 @@ fun LumeHomeScreen(
     val bankNotifications by viewModel.bankNotifications.collectAsState()
     val houseExpenses by viewModel.houseExpenses.collectAsState()
     val familyPiggyBanks by viewModel.familyPiggyBanks.collectAsState()
+    val subscriptionMonthly by viewModel.subscriptionMonthly.collectAsState()
+    val subscriptionAnnual by viewModel.subscriptionAnnual.collectAsState()
+    val subscriptionAlerts by viewModel.subscriptionAlerts.collectAsState()
+    val subscriptionUpcoming by viewModel.subscriptionUpcoming.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (familyModeEnabled) {
-            ModeToggle(
-                currentMode = currentMode,
-                onModeChange = { viewModel.switchMode(it) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (familyModeEnabled) {
+                ModeToggle(
+                    currentMode = currentMode,
+                    onModeChange = { viewModel.switchMode(it) },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Text(
+                    text = "Pessoal",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            DiscreetModeButton(
+                hidden = hideValues,
+                onToggle = { AppPreferencesStore.toggleHideValues() }
             )
         }
 
@@ -210,7 +280,15 @@ fun LumeHomeScreen(
                 onDivideNotification = viewModel::divideNotification,
                 onIgnoreNotification = viewModel::ignoreNotification,
                 onMarkExpenseAsPaid = viewModel::markExpensePaid,
-                onAddToPiggyBank = { viewModel.addToFamilyPiggy(it) }
+                onAddToPiggyBank = { viewModel.addToFamilyPiggy(it) },
+                onOpenMonthlySummary = onOpenMonthlySummary,
+                onOpenSubscriptions = onOpenSubscriptions,
+                showMonthlySummary = visibleModules.contains("monthly_summary"),
+                showSubscriptions = visibleModules.contains("subscription_radar"),
+                subscriptionMonthly = subscriptionMonthly,
+                subscriptionAnnual = subscriptionAnnual,
+                subscriptionAlerts = subscriptionAlerts,
+                subscriptionUpcoming = subscriptionUpcoming
             )
             HomeMode.PERSONAL -> HomePersonalContent(
                 summary = personalSummary,
@@ -220,6 +298,14 @@ fun LumeHomeScreen(
                 hideValues = hideValues,
                 visibleModules = visibleModules,
                 onNavigateToAccounts = {},
+                onOpenCard = onOpenCard,
+                onOpenProjection = { onOpenCard(null) },
+                onOpenSubscriptions = onOpenSubscriptions,
+                onOpenMonthlySummary = onOpenMonthlySummary,
+                subscriptionMonthly = subscriptionMonthly,
+                subscriptionAnnual = subscriptionAnnual,
+                subscriptionAlerts = subscriptionAlerts,
+                subscriptionUpcoming = subscriptionUpcoming,
                 onAddToPiggyBank = { viewModel.addToPersonalPiggy(it) },
                 onNavigateToTransactions = {}
             )
@@ -237,4 +323,13 @@ sealed class Screen(val route: String) {
     object Family : Screen("family")
     object Customization : Screen("customization")
     object Notifications : Screen("notifications")
+    object Installments : Screen("installments?cardId={cardId}") {
+        fun destination(cardId: String?) = if (cardId.isNullOrBlank()) {
+            "installments?cardId="
+        } else {
+            "installments?cardId=$cardId"
+        }
+    }
+    object Subscriptions : Screen("subscriptions")
+    object MonthlySummary : Screen("monthly_summary")
 }
