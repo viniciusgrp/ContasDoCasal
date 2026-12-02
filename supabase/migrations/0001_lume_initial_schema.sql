@@ -105,18 +105,9 @@ CREATE TABLE lume_households (
 );
 
 -- RLS para lume_households
+-- A policy de SELECT depende de lume_household_members e é criada
+-- depois dessa tabela e da função lume_is_household_member.
 ALTER TABLE lume_households ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Users can view households they belong to"
-    ON lume_households FOR SELECT
-    TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_households.id
-            AND user_id = (SELECT auth.uid())
-        )
-    );
 
 CREATE POLICY "Users can create households"
     ON lume_households FOR INSERT
@@ -148,16 +139,58 @@ CREATE TABLE lume_household_members (
 -- RLS para lume_household_members
 ALTER TABLE lume_household_members ENABLE ROW LEVEL SECURITY;
 
+-- Consulta de pertencimento fora das policies para não reentrar em
+-- lume_household_members (ERROR 42P17: infinite recursion detected in policy).
+CREATE OR REPLACE FUNCTION public.lume_is_household_member(target_household_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.lume_household_members
+        WHERE household_id = target_household_id
+          AND user_id = (SELECT auth.uid())
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.lume_is_household_member(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lume_is_household_member(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public.lume_is_household_member(UUID) TO authenticated;
+
+-- A policy de UPDATE dos owners também lia a própria tabela. Mantém a
+-- exigência de role = 'owner' sem alargar o acesso a qualquer membro.
+CREATE OR REPLACE FUNCTION public.lume_is_household_owner(target_household_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.lume_household_members
+        WHERE household_id = target_household_id
+          AND user_id = (SELECT auth.uid())
+          AND role = 'owner'
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.lume_is_household_owner(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lume_is_household_owner(UUID) FROM anon;
+GRANT EXECUTE ON FUNCTION public.lume_is_household_owner(UUID) TO authenticated;
+
+CREATE POLICY "Users can view households they belong to"
+    ON lume_households FOR SELECT
+    TO authenticated
+    USING (public.lume_is_household_member(id));
+
 CREATE POLICY "Users can view members of their households"
     ON lume_household_members FOR SELECT
     TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members AS hm
-            WHERE hm.household_id = lume_household_members.household_id
-            AND hm.user_id = (SELECT auth.uid())
-        )
-    );
+    USING (public.lume_is_household_member(household_id));
 
 CREATE POLICY "Users can insert themselves as members via invite function"
     ON lume_household_members FOR INSERT
@@ -173,22 +206,8 @@ CREATE POLICY "Members can update their own membership"
 CREATE POLICY "Owners can update member roles and income"
     ON lume_household_members FOR UPDATE
     TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members AS hm
-            WHERE hm.household_id = lume_household_members.household_id
-            AND hm.user_id = (SELECT auth.uid())
-            AND hm.role = 'owner'
-        )
-    )
-    WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM lume_household_members AS hm
-            WHERE hm.household_id = lume_household_members.household_id
-            AND hm.user_id = (SELECT auth.uid())
-            AND hm.role = 'owner'
-        )
-    );
+    USING (public.lume_is_household_owner(household_id))
+    WITH CHECK (public.lume_is_household_owner(household_id));
 
 -- ====================================================================
 -- CONVITES PARA GRUPO FAMILIAR
@@ -216,24 +235,14 @@ ALTER TABLE lume_household_invites ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Users can view invites from their households"
     ON lume_household_invites FOR SELECT
     TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_household_invites.household_id
-            AND user_id = (SELECT auth.uid())
-        )
-    );
+    USING (public.lume_is_household_member(household_id));
 
 CREATE POLICY "Household members can create invites"
     ON lume_household_invites FOR INSERT
     TO authenticated
     WITH CHECK (
         created_by = (SELECT auth.uid())
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_household_invites.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 -- Função para gerar código curto de convite (6 caracteres alfanuméricos)
@@ -249,7 +258,8 @@ BEGIN
     END LOOP;
     RETURN result;
 END;
-$$ LANGUAGE plpgsql VOLATILE;
+$$ LANGUAGE plpgsql VOLATILE
+SET search_path = public;
 
 -- Função segura para entrar em um grupo familiar via código ou token
 CREATE OR REPLACE FUNCTION lume_join_household_via_invite(
@@ -265,14 +275,14 @@ DECLARE
 BEGIN
     -- Obter user_id atual
     v_user_id := auth.uid();
-    
+
     IF v_user_id IS NULL THEN
         RETURN json_build_object('success', FALSE, 'error', 'Not authenticated');
     END IF;
 
     -- Buscar convite válido
     SELECT * INTO v_invite
-    FROM lume_household_invites
+    FROM public.lume_household_invites
     WHERE (
         (p_invite_code IS NOT NULL AND invite_code = p_invite_code)
         OR (p_invite_token IS NOT NULL AND invite_token = p_invite_token)
@@ -288,7 +298,7 @@ BEGIN
 
     -- Verificar se já é membro
     IF EXISTS (
-        SELECT 1 FROM lume_household_members
+        SELECT 1 FROM public.lume_household_members
         WHERE household_id = v_household_id
         AND user_id = v_user_id
     ) THEN
@@ -296,11 +306,11 @@ BEGIN
     END IF;
 
     -- Adicionar como membro
-    INSERT INTO lume_household_members (household_id, user_id, role)
+    INSERT INTO public.lume_household_members (household_id, user_id, role)
     VALUES (v_household_id, v_user_id, 'member');
 
     -- Marcar convite como usado
-    UPDATE lume_household_invites
+    UPDATE public.lume_household_invites
     SET used_at = NOW(), used_by = v_user_id
     WHERE id = v_invite.id;
 
@@ -310,7 +320,12 @@ BEGIN
         'message', 'Successfully joined household'
     );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public;
+
+REVOKE ALL ON FUNCTION public.lume_join_household_via_invite(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lume_join_household_via_invite(TEXT, TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.lume_join_household_via_invite(TEXT, TEXT) TO authenticated;
 
 -- ====================================================================
 -- CONTAS E CARTÕES
@@ -350,11 +365,7 @@ CREATE POLICY "Users can view shared household accounts"
     USING (
         is_shared = TRUE
         AND household_id IS NOT NULL
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_accounts_cards.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Users can insert their own accounts"
@@ -417,11 +428,7 @@ CREATE POLICY "Users can view household categories"
     TO authenticated
     USING (
         household_id IS NOT NULL
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_categories.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Users can insert their own categories"
@@ -433,11 +440,7 @@ CREATE POLICY "Users can insert their own categories"
             (user_id = (SELECT auth.uid()) AND household_id IS NULL)
             OR (
                 household_id IS NOT NULL
-                AND EXISTS (
-                    SELECT 1 FROM lume_household_members
-                    WHERE household_id = lume_categories.household_id
-                    AND user_id = (SELECT auth.uid())
-                )
+                AND public.lume_is_household_member(household_id)
             )
         )
     );
@@ -451,11 +454,7 @@ CREATE POLICY "Users can update their own categories"
             user_id = (SELECT auth.uid())
             OR (
                 household_id IS NOT NULL
-                AND EXISTS (
-                    SELECT 1 FROM lume_household_members
-                    WHERE household_id = lume_categories.household_id
-                    AND user_id = (SELECT auth.uid())
-                )
+                AND public.lume_is_household_member(household_id)
             )
         )
     )
@@ -465,11 +464,7 @@ CREATE POLICY "Users can update their own categories"
             user_id = (SELECT auth.uid())
             OR (
                 household_id IS NOT NULL
-                AND EXISTS (
-                    SELECT 1 FROM lume_household_members
-                    WHERE household_id = lume_categories.household_id
-                    AND user_id = (SELECT auth.uid())
-                )
+                AND public.lume_is_household_member(household_id)
             )
         )
     );
@@ -521,11 +516,7 @@ CREATE POLICY "Users can view household transactions"
     TO authenticated
     USING (
         household_id IS NOT NULL
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_transactions.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Users can insert their own transactions"
@@ -577,11 +568,7 @@ CREATE POLICY "Users can view splits of transactions they can see"
                 user_id = (SELECT auth.uid())
                 OR (
                     household_id IS NOT NULL
-                    AND EXISTS (
-                        SELECT 1 FROM lume_household_members
-                        WHERE household_id = lume_transactions.household_id
-                        AND user_id = (SELECT auth.uid())
-                    )
+                    AND public.lume_is_household_member(household_id)
                 )
             )
         )
@@ -629,40 +616,24 @@ CREATE POLICY "Household members can view settlements"
     ON lume_settlements FOR SELECT
     TO authenticated
     USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_settlements.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Household members can create settlements"
     ON lume_settlements FOR INSERT
     TO authenticated
     WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_settlements.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Household members can update settlements"
     ON lume_settlements FOR UPDATE
     TO authenticated
     USING (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_settlements.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        public.lume_is_household_member(household_id)
     )
     WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_settlements.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        public.lume_is_household_member(household_id)
     );
 
 -- ====================================================================
@@ -697,11 +668,7 @@ CREATE POLICY "Users can view household piggy banks"
     TO authenticated
     USING (
         household_id IS NOT NULL
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_piggy_banks.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Users can insert their own piggy banks"
@@ -758,11 +725,7 @@ CREATE POLICY "Users can view household reminders"
     TO authenticated
     USING (
         household_id IS NOT NULL
-        AND EXISTS (
-            SELECT 1 FROM lume_household_members
-            WHERE household_id = lume_reminders.household_id
-            AND user_id = (SELECT auth.uid())
-        )
+        AND public.lume_is_household_member(household_id)
     );
 
 CREATE POLICY "Users can insert their own reminders"
@@ -791,7 +754,8 @@ BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql
+SET search_path = public;
 
 CREATE TRIGGER update_lume_profiles_updated_at
     BEFORE UPDATE ON lume_profiles
@@ -878,7 +842,8 @@ BEGIN
     
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public;
 
 -- Trigger com nome exclusivo do Lume
 CREATE TRIGGER on_auth_user_created_lume
@@ -904,4 +869,6 @@ COMMENT ON TABLE lume_piggy_banks IS 'Cofrinhos para metas de economia';
 COMMENT ON TABLE lume_reminders IS 'Lembretes e notificações';
 
 COMMENT ON FUNCTION public.handle_new_lume_user() IS 'Função trigger exclusiva do Lume para criar perfil e preferências ao cadastrar usuário';
+COMMENT ON FUNCTION public.lume_is_household_member(UUID) IS 'Indica se auth.uid() pertence ao household, sem reentrar na RLS de lume_household_members';
+COMMENT ON FUNCTION public.lume_is_household_owner(UUID) IS 'Indica se auth.uid() é owner do household, sem reentrar na RLS de lume_household_members';
 COMMENT ON TRIGGER on_auth_user_created_lume ON auth.users IS 'Trigger exclusiva do Lume (não conflita com trigger do Tá Feito)';
