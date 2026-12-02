@@ -816,39 +816,48 @@ INSERT INTO lume_categories (name, icon, color, category_type, is_system) VALUES
     ('Outros', '💵', '#6b7280', 'income', TRUE);
 
 -- ====================================================================
--- TRIGGER PARA AUTO-CRIAÇÃO DE PERFIL E PREFERÊNCIAS
+-- PERFIL E PREFERÊNCIAS SOB DEMANDA
 -- ====================================================================
--- IMPORTANTE: Usa nome exclusivo (on_auth_user_created_lume) para não
--- colidir com o trigger do app "Tá Feito" (on_auth_user_created)
--- que também escuta INSERT em auth.users no mesmo projeto Supabase
+-- Sem trigger em auth.users: a migration não é owner dessa tabela
+-- (ERROR 42501: must be owner of relation users) e um AFTER INSERT
+-- também não cobre quem já está cadastrado no Tá Feito.
+-- O cliente autenticado chama public.lume_ensure_profile() após o login.
+-- user_metadata entra só como rótulo de exibição, nunca como autorização.
 
--- Função para criar perfil e preferências quando um novo usuário se cadastra
-CREATE OR REPLACE FUNCTION public.handle_new_lume_user()
-RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public.lume_ensure_profile()
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_user_id UUID := (SELECT auth.uid());
+    v_claims JSONB := (SELECT auth.jwt());
 BEGIN
-    -- Criar perfil do usuário (ON CONFLICT DO NOTHING para evitar erro se já existir)
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated';
+    END IF;
+
     INSERT INTO public.lume_profiles (id, display_name, avatar_url)
     VALUES (
-        NEW.id,
-        COALESCE(NEW.raw_user_meta_data->>'display_name', NEW.email),
-        NEW.raw_user_meta_data->>'avatar_url'
+        v_user_id,
+        COALESCE(
+            v_claims -> 'user_metadata' ->> 'display_name',
+            v_claims ->> 'email'
+        ),
+        v_claims -> 'user_metadata' ->> 'avatar_url'
     )
     ON CONFLICT (id) DO NOTHING;
-    
-    -- Criar preferências padrão do usuário
-    INSERT INTO public.lume_user_preferences (user_id)
-    VALUES (NEW.id)
-    ON CONFLICT (user_id) DO NOTHING;
-    
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = public;
 
--- Trigger com nome exclusivo do Lume
-CREATE TRIGGER on_auth_user_created_lume
-    AFTER INSERT ON auth.users
-    FOR EACH ROW EXECUTE FUNCTION public.handle_new_lume_user();
+    INSERT INTO public.lume_user_preferences (user_id)
+    VALUES (v_user_id)
+    ON CONFLICT (user_id) DO NOTHING;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.lume_ensure_profile() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.lume_ensure_profile() FROM anon;
+GRANT EXECUTE ON FUNCTION public.lume_ensure_profile() TO authenticated;
 
 -- ====================================================================
 -- FIM DO SCHEMA
@@ -868,7 +877,6 @@ COMMENT ON TABLE lume_settlements IS 'Acertos financeiros entre membros do grupo
 COMMENT ON TABLE lume_piggy_banks IS 'Cofrinhos para metas de economia';
 COMMENT ON TABLE lume_reminders IS 'Lembretes e notificações';
 
-COMMENT ON FUNCTION public.handle_new_lume_user() IS 'Função trigger exclusiva do Lume para criar perfil e preferências ao cadastrar usuário';
+COMMENT ON FUNCTION public.lume_ensure_profile() IS 'Garante lume_profiles e lume_user_preferences para auth.uid(). Idempotente e sem DDL em auth.users';
 COMMENT ON FUNCTION public.lume_is_household_member(UUID) IS 'Indica se auth.uid() pertence ao household, sem reentrar na RLS de lume_household_members';
 COMMENT ON FUNCTION public.lume_is_household_owner(UUID) IS 'Indica se auth.uid() é owner do household, sem reentrar na RLS de lume_household_members';
-COMMENT ON TRIGGER on_auth_user_created_lume ON auth.users IS 'Trigger exclusiva do Lume (não conflita com trigger do Tá Feito)';
