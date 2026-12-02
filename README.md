@@ -114,8 +114,8 @@ Todas as tabelas têm RLS habilitado usando boas práticas atuais:
 - Políticas separadas para `INSERT`, `SELECT`, `UPDATE`, `DELETE`
 - `USING` e `WITH CHECK` em `UPDATE` para segurança rigorosa
 
-### Trigger Exclusiva
-O Lume usa a trigger `on_auth_user_created_lume` (não conflita com o Tá Feito) para criar automaticamente perfil e preferências ao cadastrar.
+### Perfil sob demanda
+O Lume não cria trigger em `auth.users`. A migration não é dona dessa tabela, e usuários que já existem no Tá Feito não passariam por um `INSERT`. Depois do login, o cliente autenticado deve chamar a RPC `lume_ensure_profile()`, que garante `lume_profiles` e `lume_user_preferences` para `auth.uid()` com `ON CONFLICT DO NOTHING`.
 
 ---
 
@@ -333,11 +333,11 @@ APK gerado em: `app/build/outputs/apk/release/app-release.apk`
 - **Lume**: Todas as tabelas com prefixo `lume_`
 - **Auth**: Compartilhado (`auth.users` único)
 
-### Triggers
-- **Tá Feito**: `on_auth_user_created`
-- **Lume**: `on_auth_user_created_lume`
+### Perfil do Lume
+- **Tá Feito**: pode manter a trigger `on_auth_user_created` em `auth.users`
+- **Lume**: RPC `public.lume_ensure_profile()` (sem DDL em `auth.users`)
 
-✅ Sem colisão entre apps.
+✅ A migration do Lume aplica sem ser owner de `auth.users`.
 
 ---
 
