@@ -36,6 +36,14 @@ fun HomeFamilyContent(
     onIgnoreNotification: (String) -> Unit,
     onMarkExpenseAsPaid: (String) -> Unit,
     onAddToPiggyBank: (String) -> Unit,
+    onOpenMonthlySummary: () -> Unit = {},
+    onOpenSubscriptions: () -> Unit = {},
+    showMonthlySummary: Boolean = true,
+    showSubscriptions: Boolean = true,
+    subscriptionMonthly: Double = 0.0,
+    subscriptionAnnual: Double = 0.0,
+    subscriptionAlerts: Int = 0,
+    subscriptionUpcoming: Int = 0,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -45,6 +53,24 @@ fun HomeFamilyContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { Spacer(modifier = Modifier.height(8.dp)) }
+
+        if (showMonthlySummary) {
+            item {
+                ShortcutCard(title = "Resumo mensal", subtitle = "Compare com o mês anterior", onClick = onOpenMonthlySummary)
+            }
+        }
+        if (showSubscriptions) {
+            item {
+                SubscriptionHomeCard(
+                    monthly = subscriptionMonthly,
+                    annual = subscriptionAnnual,
+                    alerts = subscriptionAlerts,
+                    upcoming = subscriptionUpcoming,
+                    hideValues = hideValues,
+                    onClick = onOpenSubscriptions
+                )
+            }
+        }
         
         // Card de Acerto do Mês
         item {
@@ -272,6 +298,13 @@ fun BankNotificationCard(
                 text = notification.description,
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (!notification.installmentLabel.isNullOrBlank()) {
+                Text(
+                    text = notification.installmentLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             
             Spacer(modifier = Modifier.height(4.dp))
             
@@ -441,6 +474,60 @@ fun PiggyBankCard(
     }
 }
 
+@Composable
+fun ShortcutCard(title: String, subtitle: String, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun SubscriptionHomeCard(
+    monthly: Double,
+    annual: Double,
+    alerts: Int,
+    upcoming: Int,
+    hideValues: Boolean,
+    onClick: () -> Unit
+) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Radar de assinaturas", style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Por mês")
+                MoneyText(monthly, hideValues, MaterialTheme.typography.titleMedium)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Por ano")
+                MoneyText(annual, hideValues, MaterialTheme.typography.titleSmall)
+            }
+            if (upcoming > 0) {
+                Text(
+                    if (upcoming == 1) "1 cobrança nos próximos 7 dias" else "$upcoming cobranças nos próximos 7 dias",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (alerts > 0) {
+                Text(
+                    if (alerts == 1) "1 reajuste para revisar" else "$alerts reajustes para revisar",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
 // Data classes
 data class SettlementSummary(
     val member1Name: String,
@@ -456,7 +543,8 @@ data class BankNotification(
     val id: String,
     val bankName: String,
     val description: String,
-    val amount: Double
+    val amount: Double,
+    val installmentLabel: String? = null
 )
 
 data class HouseExpense(

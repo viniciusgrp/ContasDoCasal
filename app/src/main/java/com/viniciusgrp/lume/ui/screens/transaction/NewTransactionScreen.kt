@@ -1,8 +1,11 @@
 package com.viniciusgrp.lume.ui.screens.transaction
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -15,6 +18,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.viniciusgrp.lume.data.local.entity.SplitType
 import com.viniciusgrp.lume.ui.components.MoneyText
 import com.viniciusgrp.lume.ui.viewmodel.TransactionViewModel
+import kotlin.math.roundToInt
 
 /**
  * Tela de Novo Gasto/Receita
@@ -37,6 +41,11 @@ fun NewTransactionScreen(
     val splitPreview by viewModel.splitPreview.collectAsState()
     val familyModeEnabled by viewModel.familyModeEnabled.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val accounts by viewModel.accounts.collectAsState()
+    val creditCard by viewModel.creditCardPayment.collectAsState()
+    val installmentCount by viewModel.installmentCount.collectAsState()
+    val installmentAmount by viewModel.installmentAmount.collectAsState()
+    val hideValues by viewModel.hideValues.collectAsState()
     
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -45,6 +54,7 @@ fun NewTransactionScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
@@ -126,6 +136,75 @@ fun NewTransactionScreen(
                 Icon(Icons.Default.CreditCard, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(selectedAccount ?: "Selecionar conta/cartão")
+            }
+
+            if (accounts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    accounts.forEach { account ->
+                        FilterChip(
+                            selected = selectedAccount == account.name,
+                            onClick = { viewModel.selectAccount(account) },
+                            label = { Text(if (account.credit) "${account.name} · crédito" else account.name) }
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pagar no cartão de crédito")
+                    Switch(checked = creditCard, onCheckedChange = viewModel::setCreditCardPayment)
+                }
+            }
+
+            if (creditCard) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Parcelamento", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (installmentCount <= 1) "À vista" else "${installmentCount}x",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = installmentCount.toFloat(),
+                    onValueChange = { viewModel.setInstallmentCount(it.roundToInt()) },
+                    valueRange = 1f..24f,
+                    steps = 22
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(1, 2, 3, 6, 10, 12, 18, 24).forEach { option ->
+                        FilterChip(
+                            selected = installmentCount == option,
+                            onClick = { viewModel.setInstallmentCount(option) },
+                            label = { Text(if (option == 1) "À vista" else "${option}x") }
+                        )
+                    }
+                }
+                val parcel = installmentAmount
+                if (parcel != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Primeira parcela", style = MaterialTheme.typography.labelLarge)
+                    MoneyText(
+                        amount = parcel.toDouble(),
+                        hideValue = hideValues,
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        text = "As próximas parcelas entram na projeção do cartão.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             
             // Divisão Familiar (apenas se Modo Família estiver ativo)
@@ -248,7 +327,7 @@ fun NewTransactionScreen(
                 }
             }
             
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(24.dp))
             
             // Botão Salvar
             Button(

@@ -35,7 +35,10 @@ data class CapturedNotificationEntity(
     val amount: BigDecimal,
     @ColumnInfo(name = "package_name") val packageName: String,
     val status: String = "pending",
-    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "installment_number") val installmentNumber: Int? = null,
+    @ColumnInfo(name = "installments_count") val installmentsCount: Int? = null,
+    @ColumnInfo(name = "installment_per_parcel") val installmentPerParcel: Boolean? = null
 )
 
 @Entity(tableName = "notification_rules")

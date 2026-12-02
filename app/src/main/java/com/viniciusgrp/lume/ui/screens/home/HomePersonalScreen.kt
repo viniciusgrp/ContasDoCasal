@@ -30,6 +30,14 @@ fun HomePersonalContent(
     hideValues: Boolean,
     visibleModules: List<String>,
     onNavigateToAccounts: () -> Unit,
+    onOpenCard: (String) -> Unit = { onNavigateToAccounts() },
+    onOpenProjection: () -> Unit = {},
+    onOpenSubscriptions: () -> Unit = {},
+    onOpenMonthlySummary: () -> Unit = {},
+    subscriptionMonthly: Double = 0.0,
+    subscriptionAnnual: Double = 0.0,
+    subscriptionAlerts: Int = 0,
+    subscriptionUpcoming: Int = 0,
     onAddToPiggyBank: (String) -> Unit,
     onNavigateToTransactions: () -> Unit,
     modifier: Modifier = Modifier
@@ -75,11 +83,41 @@ fun HomePersonalContent(
                             limit = card.limit,
                             closingDay = card.closingDay,
                             hideValue = hideValues,
-                            onClick = onNavigateToAccounts,
+                            onClick = { onOpenCard(card.id) },
                             modifier = Modifier.width(280.dp)
                         )
                     }
                 }
+            }
+            if (visibleModules.contains("installment_projection")) {
+                item {
+                    TextButton(onClick = onOpenProjection) {
+                        Text("Ver projeção de parcelamentos")
+                    }
+                }
+            }
+        }
+
+        if (visibleModules.contains("monthly_summary")) {
+            item {
+                ShortcutCard(
+                    title = "Resumo mensal",
+                    subtitle = "Pessoal, família e o mês anterior",
+                    onClick = onOpenMonthlySummary
+                )
+            }
+        }
+
+        if (visibleModules.contains("subscription_radar")) {
+            item {
+                SubscriptionHomeCard(
+                    monthly = subscriptionMonthly,
+                    annual = subscriptionAnnual,
+                    alerts = subscriptionAlerts,
+                    upcoming = subscriptionUpcoming,
+                    hideValues = hideValues,
+                    onClick = onOpenSubscriptions
+                )
             }
         }
         

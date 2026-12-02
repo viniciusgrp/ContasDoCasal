@@ -3,6 +3,7 @@ package com.viniciusgrp.lume.di
 import android.content.Context
 import androidx.room.Room
 import com.viniciusgrp.lume.data.local.LumeDatabase
+import com.viniciusgrp.lume.data.local.LumeMigrations
 import com.viniciusgrp.lume.data.local.dao.*
 import dagger.Module
 import dagger.Provides
@@ -28,7 +29,7 @@ object DatabaseModule {
             LumeDatabase::class.java,
             "lume_database"
         )
-            .fallbackToDestructiveMigration() // Apenas para desenvolvimento inicial
+            .addMigrations(LumeMigrations.MIGRATION_3_4)
             .build()
     }
     

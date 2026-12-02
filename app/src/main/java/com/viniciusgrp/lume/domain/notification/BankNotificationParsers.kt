@@ -10,11 +10,18 @@ enum class BankSpendKind {
     PIX_SENT
 }
 
+data class InstallmentHint(
+    val number: Int,
+    val total: Int,
+    val perInstallment: Boolean
+)
+
 data class ParsedBankSpend(
     val bankName: String,
     val merchant: String,
     val amount: BigDecimal,
-    val kind: BankSpendKind
+    val kind: BankSpendKind,
+    val installment: InstallmentHint? = null
 )
 
 data class BrazilianBank(
@@ -57,8 +64,42 @@ object BankNotificationParsers {
             normalized.contains("debito") -> BankSpendKind.DEBIT
             else -> BankSpendKind.CREDIT
         }
-        val merchant = extractMerchant(bank.displayName, text) ?: return null
-        return ParsedBankSpend(bank.displayName, merchant, amount, kind)
+        val merchant = extractMerchant(bank.displayName, text)?.let(::stripInstallment) ?: return null
+        if (merchant.length < 2) return null
+        return ParsedBankSpend(bank.displayName, merchant, amount, kind, extractInstallment(text))
+    }
+
+    fun extractInstallment(text: String): InstallmentHint? {
+        val parcela = Regex(
+            """parcela\s*(\d{1,2})\s*(?:/|de)\s*(\d{1,2})""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (parcela != null) {
+            val number = parcela.groupValues[1].toInt()
+            val total = parcela.groupValues[2].toInt()
+            if (total in 2..24 && number in 1..total) {
+                return InstallmentHint(number, total, perInstallment = true)
+            }
+        }
+        val times = Regex(
+            """\bem\s*(\d{1,2})\s*(?:x|vezes)\b""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (times != null) {
+            val total = times.groupValues[1].toInt()
+            if (total in 2..24) {
+                return InstallmentHint(number = 1, total = total, perInstallment = false)
+            }
+        }
+        return null
+    }
+
+    private fun stripInstallment(merchant: String): String {
+        return merchant
+            .replace(Regex("""\s+em\s+\d{1,2}\s*(?:x|vezes)\b""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+parcela\s+\d{1,2}\s*(?:/|de)\s*\d{1,2}""", RegexOption.IGNORE_CASE), "")
+            .trim()
+            .trimEnd('.', ',', ' ')
     }
 
     fun shouldIgnore(text: String): Boolean {

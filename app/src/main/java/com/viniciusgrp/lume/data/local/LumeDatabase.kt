@@ -23,9 +23,11 @@ import com.viniciusgrp.lume.data.local.entity.*
         HouseBillEntity::class,
         CapturedNotificationEntity::class,
         NotificationRuleEntity::class,
-        MonitoredBankEntity::class
+        MonitoredBankEntity::class,
+        SubscriptionEntity::class,
+        PiggyDepositEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -41,4 +43,6 @@ abstract class LumeDatabase : RoomDatabase() {
     abstract fun capturedNotificationDao(): CapturedNotificationDao
     abstract fun notificationRuleDao(): NotificationRuleDao
     abstract fun monitoredBankDao(): MonitoredBankDao
+    abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun piggyDepositDao(): PiggyDepositDao
 }

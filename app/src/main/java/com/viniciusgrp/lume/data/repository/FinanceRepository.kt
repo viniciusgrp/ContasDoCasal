@@ -10,24 +10,46 @@ import com.viniciusgrp.lume.data.local.entity.HouseBillEntity
 import com.viniciusgrp.lume.data.local.entity.MonitoredBankEntity
 import com.viniciusgrp.lume.data.local.entity.NotificationRuleEntity
 import com.viniciusgrp.lume.data.local.entity.PiggyBankEntity
+import com.viniciusgrp.lume.data.local.entity.PiggyDepositEntity
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.data.local.entity.SubscriptionEntity
 import com.viniciusgrp.lume.data.local.entity.Transaction
 import com.viniciusgrp.lume.data.local.entity.TransactionSplit
 import com.viniciusgrp.lume.data.local.entity.TransactionStatus
 import com.viniciusgrp.lume.data.local.entity.TransactionType
 import com.viniciusgrp.lume.data.local.entity.UserProfile
-import com.viniciusgrp.lume.data.preferences.AppPreferencesStore
+import com.viniciusgrp.lume.data.remote.RemoteSubscription
 import com.viniciusgrp.lume.data.remote.SupabaseSync
 import com.viniciusgrp.lume.domain.calculator.SettlementCalculator
+import com.viniciusgrp.lume.domain.format.BrazilZone
+import com.viniciusgrp.lume.domain.installment.InstallmentLine
+import com.viniciusgrp.lume.domain.installment.InstallmentPlanner
+import com.viniciusgrp.lume.domain.installment.InstallmentProjection
 import com.viniciusgrp.lume.domain.notification.BrazilianBanks
 import com.viniciusgrp.lume.domain.notification.NotificationIntake
 import com.viniciusgrp.lume.domain.notification.NotificationRule
 import com.viniciusgrp.lume.domain.notification.NotificationRuleEngine
+import com.viniciusgrp.lume.domain.subscription.ChargeObservation
+import com.viniciusgrp.lume.domain.subscription.RecurringSuggestion
+import com.viniciusgrp.lume.domain.subscription.SubscriptionRadar
+import com.viniciusgrp.lume.domain.subscription.SubscriptionRadarEngine
+import com.viniciusgrp.lume.domain.subscription.SubscriptionRecord
+import com.viniciusgrp.lume.domain.subscription.SubscriptionScope
+import com.viniciusgrp.lume.domain.subscription.SubscriptionScreenData
+import com.viniciusgrp.lume.domain.subscription.SubscriptionStatus
+import com.viniciusgrp.lume.domain.summary.MonthlySummary
+import com.viniciusgrp.lume.domain.summary.MonthlySummaryCalculator
+import com.viniciusgrp.lume.domain.summary.PiggyInput
+import com.viniciusgrp.lume.domain.summary.SummaryEntry
+import com.viniciusgrp.lume.domain.summary.SummaryScope
 import io.github.jan.supabase.gotrue.Auth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,6 +65,21 @@ interface FinanceRepository {
     suspend fun saveSettlement(payer: String, receiver: String, amount: BigDecimal)
     suspend fun refreshFromRemote()
     suspend fun touch()
+    suspend fun installmentProjection(cardId: String?, months: Int): InstallmentProjection =
+        InstallmentProjection(emptyList(), emptyList())
+
+    suspend fun subscriptionState(today: LocalDate = LocalDate.now(BrazilZone)): SubscriptionScreenData =
+        SubscriptionScreenData(
+            emptyList(),
+            SubscriptionRadar(emptyList(), emptyList(), emptyList(), BigDecimal.ZERO, BigDecimal.ZERO)
+        )
+
+    suspend fun saveSubscription(draft: SubscriptionDraft) = Unit
+    suspend fun setSubscriptionStatus(id: String, status: SubscriptionStatus) = Unit
+    suspend fun applyPriceAdjustment(id: String, newAmount: BigDecimal) = Unit
+    suspend fun acceptSuggestion(suggestion: RecurringSuggestion) = Unit
+    suspend fun monthlySummary(month: YearMonth): MonthlySummary =
+        MonthlySummaryCalculator.summarize(emptyList(), month)
 }
 
 interface NotificationRepository {
@@ -153,6 +190,61 @@ class RoomFinanceRepository @Inject constructor(
                 splitType = SplitType.EQUAL.name
             )
         )
+        val group = id(61)
+        val start = LocalDate.now(BrazilZone).minusMonths(2).withDayOfMonth(8)
+        InstallmentPlanner.split(BigDecimal("3599.90"), 10).forEachIndexed { index, part ->
+            val date = start.plusMonths(index.toLong())
+            database.transactionDao().insertTransaction(
+                Transaction(
+                    id = id(70 + index),
+                    userId = userId,
+                    accountId = nubank.id,
+                    categoryId = market.id,
+                    transactionType = TransactionType.EXPENSE,
+                    amount = part,
+                    description = "Notebook",
+                    transactionDate = date.atStartOfDay(BrazilZone).toInstant().toEpochMilli(),
+                    status = if (date.isAfter(LocalDate.now(BrazilZone))) {
+                        TransactionStatus.PENDING
+                    } else {
+                        TransactionStatus.COMPLETED
+                    },
+                    installmentNumber = index + 1,
+                    installmentTotal = 10,
+                    installmentsCount = 10,
+                    installmentGroupId = group
+                )
+            )
+        }
+        database.subscriptionDao().insert(
+            SubscriptionEntity(
+                id = id(90),
+                userId = userId,
+                scope = SubscriptionScope.PERSONAL.name,
+                name = "Spotify",
+                merchant = "Spotify",
+                billingDay = 5,
+                currentAmount = BigDecimal("21.90"),
+                categoryName = "Assinaturas",
+                subcategoryName = "Streaming",
+                status = SubscriptionStatus.ACTIVE.name
+            )
+        )
+        listOf(2L, 1L).forEachIndexed { index, monthsAgo ->
+            val date = LocalDate.now(BrazilZone).minusMonths(monthsAgo).withDayOfMonth(3)
+            database.transactionDao().insertTransaction(
+                Transaction(
+                    id = id(91 + index),
+                    userId = userId,
+                    accountId = checking.id,
+                    categoryId = home.id,
+                    transactionType = TransactionType.EXPENSE,
+                    amount = BigDecimal("9.90"),
+                    description = "iCloud",
+                    transactionDate = date.atStartOfDay(BrazilZone).toInstant().toEpochMilli()
+                )
+            )
+        }
     }
 
     override suspend fun saveExpense(draft: ExpenseDraft) {
@@ -167,49 +259,51 @@ class RoomFinanceRepository @Inject constructor(
             append(draft.payerName)
             if (draft.merchant != null) append("|auto:1")
         }
-        val tx = Transaction(
-            id = UUID.randomUUID().toString(),
-            userId = userId,
-            accountId = account?.id,
-            categoryId = category?.id,
-            transactionType = TransactionType.EXPENSE,
-            amount = draft.amount,
-            description = draft.description.ifBlank { draft.merchant ?: "Gasto" },
-            notes = notes,
-            transactionDate = System.currentTimeMillis(),
-            status = TransactionStatus.COMPLETED
-        )
-        database.transactionDao().insertTransaction(tx)
+        val created = buildExpenses(userId, account?.id, category?.id, draft, notes)
+        created.forEach { database.transactionDao().insertTransaction(it) }
+        val anchor = created.first()
         if (draft.splitType != null) {
             val split = SettlementCalculator.calculateSplit(
-                totalAmount = draft.amount,
+                totalAmount = anchor.amount,
                 splitType = draft.splitType,
                 member1Income = BigDecimal("6000"),
                 member2Income = BigDecimal("4000")
             )
             database.transactionSplitDao().insertSplits(
                 listOf(
-                    TransactionSplit(UUID.randomUUID().toString(), tx.id, "voce", draft.splitType, split.member1Amount),
-                    TransactionSplit(UUID.randomUUID().toString(), tx.id, "parceiro", draft.splitType, split.member2Amount)
+                    TransactionSplit(UUID.randomUUID().toString(), anchor.id, "voce", draft.splitType, split.member1Amount),
+                    TransactionSplit(UUID.randomUUID().toString(), anchor.id, "parceiro", draft.splitType, split.member2Amount)
                 )
             )
         }
         if (account != null) {
             val updated = if (account.accountType == AccountType.CREDIT_CARD) {
-                account.copy(balance = account.balance + draft.amount, updatedAt = System.currentTimeMillis())
+                account.copy(balance = account.balance + anchor.amount, updatedAt = System.currentTimeMillis())
             } else {
-                account.copy(balance = account.balance - draft.amount, updatedAt = System.currentTimeMillis())
+                account.copy(balance = account.balance - anchor.amount, updatedAt = System.currentTimeMillis())
             }
             database.accountDao().updateAccount(updated)
         }
-        sync.pushTransaction(tx)
+        created.forEach { sync.pushTransaction(it) }
         ticks.emit(Unit)
     }
 
     override suspend fun addToPiggy(id: String, amount: BigDecimal) {
         val piggy = database.piggyBankDao().get(id) ?: return
         val next = (piggy.currentAmount + amount).min(piggy.targetAmount)
+        val applied = next - piggy.currentAmount
         database.piggyBankDao().insert(piggy.copy(currentAmount = next))
+        if (applied.signum() > 0) {
+            database.piggyDepositDao().insert(
+                PiggyDepositEntity(
+                    id = UUID.randomUUID().toString(),
+                    piggyId = piggy.id,
+                    userId = piggy.userId,
+                    amount = applied,
+                    depositedAt = System.currentTimeMillis()
+                )
+            )
+        }
         ticks.emit(Unit)
     }
 
@@ -229,7 +323,10 @@ class RoomFinanceRepository @Inject constructor(
                 categoryName = null,
                 subcategoryName = null,
                 splitType = splitType,
-                merchant = item.merchant
+                merchant = item.merchant,
+                installmentsCount = item.installmentsCount ?: 1,
+                installmentNumber = item.installmentNumber ?: 1,
+                perInstallment = item.installmentPerParcel == true
             )
         )
         database.capturedNotificationDao().delete(id)
@@ -258,7 +355,8 @@ class RoomFinanceRepository @Inject constructor(
         database.transactionDao().list(userId)
             .filter {
                 val notes = it.notes
-                it.transactionType == TransactionType.EXPENSE &&
+                it.transactionDate <= System.currentTimeMillis() &&
+                    it.transactionType == TransactionType.EXPENSE &&
                     notes != null &&
                     notes.contains("payer:") &&
                     !notes.contains("settled:1")
@@ -300,11 +398,19 @@ class RoomFinanceRepository @Inject constructor(
                     description = row.description,
                     notes = row.notes,
                     transactionDate = date,
-                    status = status
+                    status = status,
+                    installmentNumber = row.installment_number,
+                    installmentTotal = row.installment_total,
+                    installmentsCount = row.installments_count,
+                    installmentGroupId = row.installment_group_id
                 )
             )
         }
-        if (remote.isNotEmpty()) ticks.emit(Unit)
+        val remoteSubscriptions = sync.pullSubscriptions(userId)
+        remoteSubscriptions.forEach { row ->
+            database.subscriptionDao().insert(row.toEntity())
+        }
+        if (remote.isNotEmpty() || remoteSubscriptions.isNotEmpty()) ticks.emit(Unit)
     }
 
     private suspend fun load(): FinanceSnapshot {
@@ -314,6 +420,14 @@ class RoomFinanceRepository @Inject constructor(
         val checking = accounts.filter { it.accountType != AccountType.CREDIT_CARD }
         val cards = accounts.filter { it.accountType == AccountType.CREDIT_CARD }
         val txs = database.transactionDao().list(userId)
+        val todayEnd = LocalDate.now(BrazilZone).plusDays(1).atStartOfDay(BrazilZone).toInstant().toEpochMilli()
+        val visible = txs.filter { it.transactionDate < todayEnd }
+        val subscriptions = database.subscriptionDao().list(userId).map { it.toRecord() }
+        val radar = SubscriptionRadarEngine.evaluate(
+            subscriptions,
+            chargeObservations(txs, database.capturedNotificationDao().pending(userId)),
+            LocalDate.now(BrazilZone)
+        )
         return FinanceSnapshot(
             userId = userId,
             accountsBalance = checking.sumOf { it.balance.toDouble() },
@@ -335,9 +449,13 @@ class RoomFinanceRepository @Inject constructor(
                 BillSnapshot(it.id, it.name, it.amount.toDouble(), it.dueDay, it.isPaid)
             },
             notifications = database.capturedNotificationDao().pending(userId).map {
-                NotificationSnapshot(it.id, it.bankName, it.merchant, it.amount.toDouble())
+                val label = it.installmentsCount?.takeIf { count -> count > 1 }?.let { count ->
+                    val number = it.installmentNumber ?: 1
+                    if (it.installmentPerParcel == true) "parcela $number/$count" else "${count}x"
+                }
+                NotificationSnapshot(it.id, it.bankName, it.merchant, it.amount.toDouble(), label)
             },
-                expenses = txs.map { tx ->
+                expenses = visible.map { tx ->
                 val category = categories[tx.categoryId]
                 val parent = category?.parentId?.let { categories[it] }
                 val settled = tx.notes?.contains("settled:1") == true
@@ -355,8 +473,143 @@ class RoomFinanceRepository @Inject constructor(
                     automatic = tx.notes?.contains("auto:1") == true,
                     payerName = if (settled) "" else tx.notes?.substringAfter("payer:")?.substringBefore("|").orEmpty()
                 )
-            }
+            },
+            accounts = accounts.map {
+                AccountChoice(it.id, it.name, it.accountType == AccountType.CREDIT_CARD)
+            },
+            subscriptionMonthly = radar.monthlyTotal.toDouble(),
+            subscriptionAnnual = radar.annualTotal.toDouble(),
+            subscriptionAlerts = radar.adjustments.size,
+            subscriptionUpcoming = radar.upcoming.size
         )
+    }
+
+    override suspend fun installmentProjection(cardId: String?, months: Int): InstallmentProjection {
+        val userId = currentUserId()
+        ensureSeed()
+        val accountsById = database.accountDao().list(userId).associateBy { it.id }
+        val lines = database.transactionDao().list(userId).mapNotNull { tx ->
+            val total = when {
+                tx.installmentsCount > 1 -> tx.installmentsCount
+                (tx.installmentTotal ?: 0) > 1 -> tx.installmentTotal ?: return@mapNotNull null
+                else -> return@mapNotNull null
+            }
+            val account = tx.accountId?.let { accountsById[it] }
+            InstallmentLine(
+                id = tx.id,
+                groupId = tx.installmentGroupId ?: tx.id,
+                description = tx.description ?: "Compra",
+                cardId = tx.accountId,
+                cardName = account?.name ?: "Cartão",
+                amount = tx.amount,
+                number = tx.installmentNumber ?: 1,
+                total = total,
+                month = YearMonth.from(localDate(tx.transactionDate)),
+                cancelled = tx.status == TransactionStatus.CANCELLED
+            )
+        }
+        return InstallmentPlanner.project(lines, YearMonth.now(BrazilZone), months, cardId?.takeIf { it.isNotBlank() })
+    }
+
+    override suspend fun subscriptionState(today: LocalDate): SubscriptionScreenData {
+        val userId = currentUserId()
+        ensureSeed()
+        val subscriptions = database.subscriptionDao().list(userId).map { it.toRecord() }
+        val charges = chargeObservations(
+            database.transactionDao().list(userId),
+            database.capturedNotificationDao().pending(userId)
+        )
+        return SubscriptionScreenData(
+            subscriptions,
+            SubscriptionRadarEngine.evaluate(subscriptions, charges, today)
+        )
+    }
+
+    override suspend fun saveSubscription(draft: SubscriptionDraft) {
+        val userId = currentUserId()
+        ensureSeed()
+        val existing = draft.id?.let { database.subscriptionDao().get(it) }
+        val now = System.currentTimeMillis()
+        val amount = draft.amount.setScale(2, java.math.RoundingMode.HALF_UP)
+        val previous = when {
+            existing == null -> null
+            existing.currentAmount.compareTo(amount) == 0 -> existing.previousAmount
+            else -> existing.currentAmount
+        }
+        val entity = SubscriptionEntity(
+            id = existing?.id ?: UUID.randomUUID().toString(),
+            userId = userId,
+            householdId = draft.householdId ?: existing?.householdId,
+            scope = draft.scope.name,
+            name = draft.name.trim(),
+            merchant = draft.merchant.trim().ifBlank { draft.name.trim() },
+            billingDay = draft.billingDay.coerceIn(1, 31),
+            currentAmount = amount,
+            previousAmount = previous,
+            categoryName = draft.categoryName.ifBlank { "Assinaturas" },
+            subcategoryName = draft.subcategoryName.ifBlank { "Recorrente" },
+            status = existing?.status ?: SubscriptionStatus.ACTIVE.name,
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+        database.subscriptionDao().insert(entity)
+        sync.pushSubscription(entity)
+        ticks.emit(Unit)
+    }
+
+    override suspend fun setSubscriptionStatus(id: String, status: SubscriptionStatus) {
+        val current = database.subscriptionDao().get(id) ?: return
+        val updated = current.copy(status = status.name, updatedAt = System.currentTimeMillis())
+        database.subscriptionDao().insert(updated)
+        sync.pushSubscription(updated)
+        ticks.emit(Unit)
+    }
+
+    override suspend fun applyPriceAdjustment(id: String, newAmount: BigDecimal) {
+        val current = database.subscriptionDao().get(id) ?: return
+        val updated = current.copy(
+            previousAmount = current.currentAmount,
+            currentAmount = newAmount.setScale(2, java.math.RoundingMode.HALF_UP),
+            updatedAt = System.currentTimeMillis()
+        )
+        database.subscriptionDao().insert(updated)
+        sync.pushSubscription(updated)
+        ticks.emit(Unit)
+    }
+
+    override suspend fun acceptSuggestion(suggestion: RecurringSuggestion) {
+        saveSubscription(
+            SubscriptionDraft(
+                name = suggestion.merchant,
+                merchant = suggestion.merchant,
+                billingDay = suggestion.billingDay,
+                amount = suggestion.typicalAmount,
+                categoryName = "Assinaturas",
+                subcategoryName = "Recorrente",
+                scope = SubscriptionScope.PERSONAL
+            )
+        )
+    }
+
+    override suspend fun monthlySummary(month: YearMonth): MonthlySummary {
+        val userId = currentUserId()
+        ensureSeed()
+        val categories = database.categoryDao().listForUser(userId).associateBy { it.id }
+        val entries = database.transactionDao().list(userId).mapNotNull { it.toSummaryEntry(categories) }
+        val (start, end) = monthBounds(month)
+        val savedByPiggy = database.piggyDepositDao().between(userId, start, end)
+            .groupBy { it.piggyId }
+            .mapValues { (_, items) -> items.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount } }
+        val piggies = database.piggyBankDao().list(userId).map {
+            PiggyInput(
+                name = it.name,
+                family = it.isFamily,
+                savedInMonth = savedByPiggy[it.id] ?: BigDecimal.ZERO,
+                current = it.currentAmount,
+                target = it.targetAmount
+            )
+        }
+        return MonthlySummaryCalculator.summarize(entries, month, piggies)
     }
 
     private fun currentUserId(): String =
@@ -382,6 +635,113 @@ class RoomFinanceRepository @Inject constructor(
     )
 
     private fun id(n: Int): String = "10000000-0000-4000-8000-%012d".format(n)
+
+    private fun buildExpenses(
+        userId: String,
+        accountId: String?,
+        categoryId: String?,
+        draft: ExpenseDraft,
+        notes: String
+    ): List<Transaction> {
+        val description = draft.description.ifBlank { draft.merchant ?: "Gasto" }
+        val count = draft.installmentsCount.coerceIn(1, InstallmentPlanner.MAX_COUNT)
+        if (count <= 1) {
+            return listOf(
+                Transaction(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    accountId = accountId,
+                    categoryId = categoryId,
+                    transactionType = TransactionType.EXPENSE,
+                    amount = draft.amount,
+                    description = description,
+                    notes = notes,
+                    transactionDate = System.currentTimeMillis(),
+                    status = TransactionStatus.COMPLETED
+                )
+            )
+        }
+        val today = LocalDate.now(BrazilZone)
+        val planned = InstallmentPlanner.plan(
+            amount = draft.amount,
+            count = count,
+            startDate = today,
+            groupId = UUID.randomUUID().toString(),
+            startNumber = draft.installmentNumber.coerceIn(1, count),
+            perInstallment = draft.perInstallment
+        ).filter { it.amount.signum() > 0 }
+        if (planned.isEmpty()) {
+            return buildExpenses(userId, accountId, categoryId, draft.copy(installmentsCount = 1), notes)
+        }
+        val firstId = UUID.randomUUID().toString()
+        return planned.mapIndexed { index, parcel ->
+            Transaction(
+                id = if (index == 0) firstId else UUID.randomUUID().toString(),
+                userId = userId,
+                accountId = accountId,
+                categoryId = categoryId,
+                transactionType = TransactionType.EXPENSE,
+                amount = parcel.amount,
+                description = description,
+                notes = notes,
+                transactionDate = parcel.date.atStartOfDay(BrazilZone).toInstant().toEpochMilli(),
+                status = if (parcel.date.isAfter(today)) TransactionStatus.PENDING else TransactionStatus.COMPLETED,
+                installmentNumber = parcel.number,
+                installmentTotal = parcel.total,
+                installmentsCount = parcel.total,
+                installmentGroupId = parcel.groupId,
+                parentTransactionId = if (index == 0) null else firstId
+            )
+        }
+    }
+
+    private fun chargeObservations(
+        transactions: List<Transaction>,
+        notifications: List<CapturedNotificationEntity>
+    ): List<ChargeObservation> {
+        val fromTransactions = transactions.mapNotNull { tx ->
+            if (tx.transactionType != TransactionType.EXPENSE || tx.status == TransactionStatus.CANCELLED) {
+                return@mapNotNull null
+            }
+            if (tx.installmentsCount > 1 || (tx.installmentTotal ?: 0) > 1 || tx.installmentGroupId != null) {
+                return@mapNotNull null
+            }
+            val merchant = tx.description?.trim().orEmpty()
+            if (merchant.isBlank()) return@mapNotNull null
+            ChargeObservation(merchant, tx.amount, localDate(tx.transactionDate))
+        }
+        val fromNotifications = notifications.map {
+            ChargeObservation(it.merchant, it.amount, localDate(it.createdAt))
+        }
+        return fromTransactions + fromNotifications
+    }
+
+    private fun Transaction.toSummaryEntry(categories: Map<String, Category>): SummaryEntry? {
+        if (transactionType != TransactionType.EXPENSE || status == TransactionStatus.CANCELLED) return null
+        val category = categoryId?.let { categories[it] }
+        val parent = category?.parentId?.let { categories[it] }
+        val scope = if (householdId != null || notes?.contains("payer:") == true) {
+            SummaryScope.FAMILY
+        } else {
+            SummaryScope.PERSONAL
+        }
+        return SummaryEntry(
+            scope = scope,
+            yearMonth = YearMonth.from(localDate(transactionDate)),
+            amount = amount,
+            category = parent?.name ?: category?.name ?: "Outros",
+            subcategory = if (parent != null) category?.name.orEmpty() else ""
+        )
+    }
+
+    private fun localDate(epoch: Long): LocalDate =
+        Instant.ofEpochMilli(epoch).atZone(BrazilZone).toLocalDate()
+
+    private fun monthBounds(month: YearMonth): Pair<Long, Long> {
+        val start = month.atDay(1).atStartOfDay(BrazilZone).toInstant().toEpochMilli()
+        val end = month.plusMonths(1).atDay(1).atStartOfDay(BrazilZone).toInstant().toEpochMilli() - 1
+        return start to end
+    }
 }
 
 @Singleton
@@ -404,7 +764,10 @@ class RoomNotificationRepository @Inject constructor(
                         bankName = decision.spend.bankName,
                         merchant = decision.spend.merchant,
                         amount = decision.spend.amount,
-                        packageName = packageName
+                        packageName = packageName,
+                        installmentNumber = decision.spend.installment?.number,
+                        installmentsCount = decision.spend.installment?.total,
+                        installmentPerParcel = decision.spend.installment?.perInstallment
                     )
                 )
                 financeRepository.touch()
@@ -423,7 +786,10 @@ class RoomNotificationRepository @Inject constructor(
                         categoryName = decision.rule.categoryName,
                         subcategoryName = decision.rule.subcategoryName,
                         splitType = split,
-                        merchant = decision.spend.merchant
+                        merchant = decision.spend.merchant,
+                        installmentsCount = decision.spend.installment?.total ?: 1,
+                        installmentNumber = decision.spend.installment?.number ?: 1,
+                        perInstallment = decision.spend.installment?.perInstallment == true
                     )
                 )
             }
@@ -452,6 +818,34 @@ class RoomNotificationRepository @Inject constructor(
     private fun currentUserId(): String =
         runCatching { auth.currentUserOrNull()?.id }.getOrNull() ?: LocalUser.ID
 }
+
+private fun SubscriptionEntity.toRecord() = SubscriptionRecord(
+    id = id,
+    name = name,
+    merchant = merchant,
+    billingDay = billingDay,
+    currentAmount = currentAmount,
+    previousAmount = previousAmount,
+    scope = runCatching { SubscriptionScope.valueOf(scope) }.getOrDefault(SubscriptionScope.PERSONAL),
+    categoryName = categoryName,
+    subcategoryName = subcategoryName,
+    status = runCatching { SubscriptionStatus.valueOf(status) }.getOrDefault(SubscriptionStatus.ACTIVE)
+)
+
+private fun RemoteSubscription.toEntity() = SubscriptionEntity(
+    id = id,
+    userId = user_id,
+    householdId = household_id,
+    scope = scope.uppercase(),
+    name = name,
+    merchant = merchant,
+    billingDay = billing_day,
+    currentAmount = BigDecimal.valueOf(current_amount),
+    previousAmount = previous_amount?.let { BigDecimal.valueOf(it) },
+    categoryName = category_name,
+    subcategoryName = subcategory_name,
+    status = status.uppercase()
+)
 
 private fun NotificationRuleEntity.toDomain() = NotificationRule(
     id = id,

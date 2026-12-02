@@ -17,6 +17,7 @@ class CustomizationViewModel @Inject constructor() : ViewModel() {
     val visibleModules = AppPreferencesStore.visibleModules
     val compactCorners = AppPreferencesStore.compactCorners
     val hideValues = AppPreferencesStore.hideValues
+    val biometricLock = AppPreferencesStore.biometricLock
     val ownPixKey = AppPreferencesStore.ownPixKey
     val ownPixName = AppPreferencesStore.ownPixName
     val ownPixCity = AppPreferencesStore.ownPixCity
@@ -42,6 +43,10 @@ class CustomizationViewModel @Inject constructor() : ViewModel() {
 
     fun setHideValues(enabled: Boolean) {
         AppPreferencesStore.setHideValues(enabled)
+    }
+
+    fun setBiometricLock(enabled: Boolean) {
+        AppPreferencesStore.setBiometricLock(enabled)
     }
 
     fun setOwnPix(key: String, name: String, city: String) {

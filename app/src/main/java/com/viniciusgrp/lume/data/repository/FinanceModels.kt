@@ -1,6 +1,7 @@
 package com.viniciusgrp.lume.data.repository
 
 import com.viniciusgrp.lume.data.local.entity.SplitType
+import com.viniciusgrp.lume.domain.subscription.SubscriptionScope
 import java.math.BigDecimal
 
 object LocalUser {
@@ -17,7 +18,28 @@ data class ExpenseDraft(
     val subcategoryName: String?,
     val splitType: SplitType?,
     val merchant: String? = null,
-    val payerName: String = "Você"
+    val payerName: String = "Você",
+    val installmentsCount: Int = 1,
+    val installmentNumber: Int = 1,
+    val perInstallment: Boolean = false
+)
+
+data class SubscriptionDraft(
+    val id: String? = null,
+    val name: String,
+    val merchant: String,
+    val billingDay: Int,
+    val amount: BigDecimal,
+    val categoryName: String,
+    val subcategoryName: String,
+    val scope: SubscriptionScope,
+    val householdId: String? = null
+)
+
+data class AccountChoice(
+    val id: String,
+    val name: String,
+    val credit: Boolean
 )
 
 data class CardSnapshot(
@@ -50,7 +72,8 @@ data class NotificationSnapshot(
     val id: String,
     val bankName: String,
     val merchant: String,
-    val amount: Double
+    val amount: Double,
+    val installmentLabel: String? = null
 )
 
 data class ExpenseSnapshot(
@@ -72,5 +95,10 @@ data class FinanceSnapshot(
     val piggies: List<PiggySnapshot>,
     val bills: List<BillSnapshot>,
     val notifications: List<NotificationSnapshot>,
-    val expenses: List<ExpenseSnapshot>
+    val expenses: List<ExpenseSnapshot>,
+    val accounts: List<AccountChoice> = emptyList(),
+    val subscriptionMonthly: Double = 0.0,
+    val subscriptionAnnual: Double = 0.0,
+    val subscriptionAlerts: Int = 0,
+    val subscriptionUpcoming: Int = 0
 )

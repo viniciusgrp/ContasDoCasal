@@ -37,6 +37,7 @@ fun CustomizationScreen(
     val visibleModules by viewModel.visibleModules.collectAsState()
     val compactCorners by viewModel.compactCorners.collectAsState()
     val hideValues by viewModel.hideValues.collectAsState()
+    val biometricLock by viewModel.biometricLock.collectAsState()
     val ownPixKey by viewModel.ownPixKey.collectAsState()
     val ownPixName by viewModel.ownPixName.collectAsState()
     val ownPixCity by viewModel.ownPixCity.collectAsState()
@@ -143,6 +144,16 @@ fun CustomizationScreen(
                     icon = Icons.Default.VisibilityOff,
                     checked = hideValues,
                     onCheckedChange = { viewModel.setHideValues(it) }
+                )
+            }
+
+            item {
+                ExtraOptionCard(
+                    title = "Bloqueio por biometria ao abrir o app",
+                    description = "Pede biometria ou a senha do aparelho ao abrir e ao voltar",
+                    icon = Icons.Default.Fingerprint,
+                    checked = biometricLock,
+                    onCheckedChange = { viewModel.setBiometricLock(it) }
                 )
             }
             
@@ -517,5 +528,23 @@ val availableModules = listOf(
         "Captura de Notificações",
         "Sugestões de lançamentos automáticos",
         Icons.Default.NotificationsActive
+    ),
+    HomeModule(
+        "installment_projection",
+        "Parcelamentos",
+        "Atalho da projeção de compras parceladas",
+        Icons.Default.CreditScore
+    ),
+    HomeModule(
+        "subscription_radar",
+        "Radar de assinaturas",
+        "Card de recorrências e reajustes",
+        Icons.Default.Autorenew
+    ),
+    HomeModule(
+        "monthly_summary",
+        "Resumo mensal",
+        "Comparativo com o mês anterior",
+        Icons.Default.BarChart
     )
 )
